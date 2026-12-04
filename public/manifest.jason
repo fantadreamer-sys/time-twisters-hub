@@ -1,0 +1,17 @@
+{
+  "name": "Time Twisters Hub",
+  "short_name": "Time Twisters",
+  "description": "App Condivisa Band Time Twisters Firenze — Repertorio, Scalette, Calendario e Cassa",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#08090C",
+  "theme_color": "#08090C",
+  "icons": [
+    {
+      "src": "/logo ritagliato.jpg",
+      "sizes": "512x512",
+      "type": "image/jpeg",
+      "purpose": "any maskable"
+    }
+  ]
+}
