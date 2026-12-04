@@ -73,7 +73,7 @@ const TimeTwistersEmblem = ({ className = "w-28 h-28", rounded = true }) => {
         } ${className}`}
       >
         <img
-          src="/logo ritagliato.jpg"
+          src="/logo.jpg"
           alt="Time Twisters Logo Ufficiale"
           onError={() => setImgFailed(true)}
           className="w-full h-full object-contain bg-[#08090C] scale-[1.03]"
