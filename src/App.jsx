@@ -37,11 +37,11 @@ const db = getFirestore(app);
 // COMPONENTI DELLA BAND
 // ============================================================================
 const BAND_MEMBERS = [
-  { id: 'Marco', name: 'Marco', role: 'Voce', shortRole: 'Voce', color: 'bg-[#C94A4A]', text: 'text-[#E88D8D]' },
-  { id: 'Carlotta', name: 'Carlotta', role: 'Cori', shortRole: 'Cori', color: 'bg-[#9E3337]', text: 'text-[#F0A3A3]' },
-  { id: 'Tiziano', name: 'Tiziano', role: 'Chitarra', shortRole: 'Chitarra', color: 'bg-[#C8A252]', text: 'text-[#DFBE75]' },
+  { id: 'Marco', name: 'Marco', role: 'Voce & Chitarra', shortRole: 'Voce / Chit', color: 'bg-[#C94A4A]', text: 'text-[#E88D8D]' },
+  { id: 'Carlotta', name: 'Carlotta', role: 'Voce (Totta) & Cori', shortRole: 'Voce Totta', color: 'bg-[#9E3337]', text: 'text-[#F0A3A3]' },
+  { id: 'Tiziano', name: 'Tiziano', role: 'Chitarra & Acustica Frise', shortRole: 'Chit / Acustica', color: 'bg-[#C8A252]', text: 'text-[#DFBE75]' },
   { id: 'Francesco', name: 'Francesco', role: 'Chitarra', shortRole: 'Chitarra', color: 'bg-[#A88234]', text: 'text-[#E6C77E]' },
-  { id: 'Piranha', name: 'Piranha', role: 'Basso', shortRole: 'Basso', color: 'bg-[#4E7D96]', text: 'text-[#8EC0DB]' },
+  { id: 'Piranha', name: 'Piranha', role: 'Basso & Basso 2', shortRole: 'Basso / Basso2', color: 'bg-[#4E7D96]', text: 'text-[#8EC0DB]' },
   { id: 'Gianni', name: 'Gianni', role: 'Batteria', shortRole: 'Batteria', color: 'bg-[#33566B]', text: 'text-[#9AD0EC]' },
   { id: 'Filippo', name: 'Filippo', role: 'Cori', shortRole: 'Cori', color: 'bg-[#5B687A]', text: 'text-[#B8C2D1]' },
 ];
@@ -62,21 +62,21 @@ const MemberAvatar = ({ memberId, size = 'md' }) => {
 // ============================================================================
 // SIMBOLO / LOGO UFFICIALE DEL GRUPPO (TIME TWISTERS FIRENZE)
 // ============================================================================
-const TimeTwistersEmblem = ({ className = "w-28 h-28", rounded = true }) => {
+const TimeTwistersEmblem = ({ className = "w-24 h-24", rounded = true }) => {
   const [imgFailed, setImgFailed] = useState(false);
 
   if (!imgFailed) {
     return (
       <div
         className={`relative overflow-hidden bg-[#08090C] flex items-center justify-center shrink-0 ${
-          rounded ? 'rounded-full ring-2 ring-[#C8A252]/40 shadow-[0_0_28px_rgba(201,74,74,0.32)]' : 'rounded-2xl'
+          rounded ? 'rounded-full ring-2 ring-[#C8A252]/40 shadow-[0_0_24px_rgba(201,74,74,0.28)]' : 'rounded-2xl'
         } ${className}`}
       >
         <img
-          src="/logo.jpg"
+          src="/logo.png"
           alt="Time Twisters Logo Ufficiale"
           onError={() => setImgFailed(true)}
-          className="w-full h-full object-contain bg-[#08090C] scale-[1.03]"
+          className="w-full h-full object-contain bg-[#08090C] scale-95"
         />
       </div>
     );
@@ -107,35 +107,8 @@ const TimeTwistersEmblem = ({ className = "w-28 h-28", rounded = true }) => {
       <path d="M154 146 C184 164, 192 202, 166 222 C166 194, 154 172, 134 158 Z" fill="url(#ttPetrolSwirl)" />
       <path d="M128 164 C144 198, 128 228, 94 232 C110 210, 114 186, 108 166 Z" fill="url(#ttPetrolSwirl)" />
       <path d="M98 164 C88 198, 54 214, 26 196 C54 192, 74 178, 84 158 Z" fill="url(#ttBrickSwirl)" />
-      <text
-        x="122"
-        y="112"
-        textAnchor="middle"
-        fill="#F5F2EB"
-        stroke="#2B1418"
-        strokeWidth="5"
-        paintOrder="stroke"
-        fontSize="40"
-        fontWeight="900"
-        fontFamily="Georgia, serif"
-        letterSpacing="1"
-      >
-        TIME
-      </text>
-      <text
-        x="120"
-        y="152"
-        textAnchor="middle"
-        fill="#F5F2EB"
-        stroke="#1C2E38"
-        strokeWidth="5"
-        paintOrder="stroke"
-        fontSize="37"
-        fontWeight="900"
-        fontFamily="Georgia, serif"
-      >
-        Twisters
-      </text>
+      <text x="122" y="112" textAnchor="middle" fill="#F5F2EB" stroke="#2B1418" strokeWidth="5" paintOrder="stroke" fontSize="40" fontWeight="900" fontFamily="Georgia, serif" letterSpacing="1">TIME</text>
+      <text x="120" y="152" textAnchor="middle" fill="#F5F2EB" stroke="#1C2E38" strokeWidth="5" paintOrder="stroke" fontSize="37" fontWeight="900" fontFamily="Georgia, serif">Twisters</text>
     </svg>
   );
 };
@@ -292,164 +265,6 @@ const INITIAL_SETLISTS = [
       { songId: 's_knockin_on_heavens_door', isEncore: true, stageNote: 'BIS4 • 66 BPM • Acustica' },
     ]
   },
-  {
-    id: 'set_010826',
-    name: 'Scaletta_010826 Concerto Le Murate 01/08/2026',
-    concertId: 'c_15',
-    items: [
-      { songId: 's_self_control', isEncore: false, stageNote: '117 BPM' },
-      { songId: 's_time_is_running_out', isEncore: false, stageNote: '118 BPM' },
-      { songId: 's_came_as_you_are', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_wicked_game', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_comfortably_numb', isEncore: false, stageNote: '65 BPM' },
-      { songId: 's_sole_spento', isEncore: false, stageNote: '86 BPM' },
-      { songId: 's_black', isEncore: false, stageNote: '77 BPM' },
-      { songId: 's_song_2', isEncore: false, stageNote: '130 BPM' },
-      { songId: 's_mr_brightside', isEncore: false, stageNote: '148 BPM • Megaphone Inizio' },
-      { songId: 's_nobodys_wife', isEncore: false, stageNote: '98 BPM' },
-      { songId: 's_paranoid', isEncore: false, stageNote: '155 BPM • Echo+Harmonizer' },
-      { songId: 's_ziggy_stardust', isEncore: false, stageNote: '80 BPM' },
-      { songId: 's_plug_in_baby', isEncore: false, stageNote: '135 BPM' },
-      { songId: 's_creep', isEncore: false, stageNote: '92 BPM' },
-      { songId: 's_heroes', isEncore: false, stageNote: '' },
-      { songId: 's_sweet_child_o_mine', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_basket_case', isEncore: false, stageNote: '175 BPM' },
-      { songId: 's_you_shook_me', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_sympathy_for_the_devil', isEncore: false, stageNote: '116 BPM' },
-      { songId: 's_blitzkrieg_bop', isEncore: true, stageNote: 'BIS1 • 177 BPM' },
-      { songId: 's_knockin_on_heavens_door', isEncore: true, stageNote: 'BIS2 • 66 BPM' },
-    ]
-  },
-  {
-    id: 'set_240726',
-    name: 'Scaletta_240726 Concerto RivaSud 24/07/2026',
-    concertId: 'c_14',
-    items: [
-      { songId: 's_self_control', isEncore: false, stageNote: '117 BPM' },
-      { songId: 's_time_is_running_out', isEncore: false, stageNote: '118 BPM' },
-      { songId: 's_came_as_you_are', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_wicked_game', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_comfortably_numb', isEncore: false, stageNote: '65 BPM' },
-      { songId: 's_sole_spento', isEncore: false, stageNote: '86 BPM' },
-      { songId: 's_black', isEncore: false, stageNote: '77 BPM' },
-      { songId: 's_song_2', isEncore: false, stageNote: '130 BPM' },
-      { songId: 's_mr_brightside', isEncore: false, stageNote: '148 BPM • Megaphone Inizio' },
-      { songId: 's_dont_cry', isEncore: false, stageNote: 'Basso 2' },
-      { songId: 's_nobodys_wife', isEncore: false, stageNote: '98 BPM' },
-      { songId: 's_paranoid', isEncore: false, stageNote: '155 BPM • Echo+Harmonizer' },
-      { songId: 's_ziggy_stardust', isEncore: false, stageNote: '80 BPM' },
-      { songId: 's_plug_in_baby', isEncore: false, stageNote: '135 BPM' },
-      { songId: 's_creep', isEncore: false, stageNote: '92 BPM' },
-      { songId: 's_heroes', isEncore: false, stageNote: '' },
-      { songId: 's_sweet_child_o_mine', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_basket_case', isEncore: false, stageNote: '175 BPM' },
-      { songId: 's_you_shook_me', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_sympathy_for_the_devil', isEncore: false, stageNote: '116 BPM' },
-      { songId: 's_blitzkrieg_bop', isEncore: true, stageNote: 'BIS1 • 177 BPM' },
-      { songId: 's_knockin_on_heavens_door', isEncore: true, stageNote: 'BIS2 • 66 BPM' },
-    ]
-  },
-  {
-    id: 'set_100726',
-    name: 'Scaletta_100726 Concerto Anchetta 10/07/2026',
-    concertId: 'c_13',
-    items: [
-      { songId: 's_self_control', isEncore: false, stageNote: '117 BPM' },
-      { songId: 's_time_is_running_out', isEncore: false, stageNote: '118 BPM' },
-      { songId: 's_came_as_you_are', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_wicked_game', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_comfortably_numb', isEncore: false, stageNote: '65 BPM' },
-      { songId: 's_sole_spento', isEncore: false, stageNote: '86 BPM' },
-      { songId: 's_black', isEncore: false, stageNote: '77 BPM' },
-      { songId: 's_song_2', isEncore: false, stageNote: '130 BPM' },
-      { songId: 's_mr_brightside', isEncore: false, stageNote: '148 BPM • Megaphone Inizio' },
-      { songId: 's_come_together', isEncore: false, stageNote: '89 BPM • Megaphone Strofe' },
-      { songId: 's_dont_cry', isEncore: false, stageNote: 'Basso 2' },
-      { songId: 's_you_oughta_know', isEncore: false, stageNote: '105 BPM' },
-      { songId: 's_nobodys_wife', isEncore: false, stageNote: '98 BPM' },
-      { songId: 's_paranoid', isEncore: false, stageNote: '155 BPM • Echo+Harmonizer' },
-      { songId: 's_plug_in_baby', isEncore: false, stageNote: '135 BPM' },
-      { songId: 's_ziggy_stardust', isEncore: false, stageNote: '80 BPM' },
-      { songId: 's_creep', isEncore: false, stageNote: '92 BPM' },
-      { songId: 's_heroes', isEncore: false, stageNote: '' },
-      { songId: 's_sweet_child_o_mine', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_basket_case', isEncore: false, stageNote: '175 BPM' },
-      { songId: 's_you_shook_me', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_sympathy_for_the_devil', isEncore: false, stageNote: '116 BPM' },
-      { songId: 's_blitzkrieg_bop', isEncore: true, stageNote: 'BIS1 • 177 BPM' },
-      { songId: 's_knockin_on_heavens_door', isEncore: true, stageNote: 'BIS2 • 66 BPM' },
-    ]
-  },
-  {
-    id: 'set_310526',
-    name: 'Scaletta_310526 Concerto Stony Pub 31/05/2026',
-    concertId: 'c_12',
-    items: [
-      { songId: 's_self_control', isEncore: false, stageNote: '117 BPM' },
-      { songId: 's_time_is_running_out', isEncore: false, stageNote: '118 BPM' },
-      { songId: 's_wicked_game', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_comfortably_numb', isEncore: false, stageNote: '65 BPM' },
-      { songId: 's_song_2', isEncore: false, stageNote: '130 BPM' },
-      { songId: 's_mr_brightside', isEncore: false, stageNote: '148 BPM • Megaphone Inizio' },
-      { songId: 's_nobodys_wife', isEncore: false, stageNote: '98 BPM' },
-      { songId: 's_paranoid', isEncore: false, stageNote: '155 BPM • Echo+Harmonizer' },
-      { songId: 's_ziggy_stardust', isEncore: false, stageNote: '80 BPM' },
-      { songId: 's_creep', isEncore: false, stageNote: '92 BPM' },
-      { songId: 's_sweet_child_o_mine', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_basket_case', isEncore: false, stageNote: '175 BPM' },
-      { songId: 's_you_shook_me', isEncore: false, stageNote: '125 BPM' },
-    ]
-  },
-  {
-    id: 'set_010526',
-    name: 'Scaletta_010526 Concerto Combo Social Club 01/05/2026',
-    concertId: 'c_11',
-    items: [
-      { songId: 's_self_control', isEncore: false, stageNote: '117 BPM' },
-      { songId: 's_time_is_running_out', isEncore: false, stageNote: '118 BPM' },
-      { songId: 's_wicked_game', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_comfortably_numb', isEncore: false, stageNote: '65 BPM' },
-      { songId: 's_sole_spento', isEncore: false, stageNote: '86 BPM' },
-      { songId: 's_song_2', isEncore: false, stageNote: '130 BPM' },
-      { songId: 's_mr_brightside', isEncore: false, stageNote: '148 BPM • Megaphone Inizio' },
-      { songId: 's_come_together', isEncore: false, stageNote: '89 BPM • Megaphone Strofe' },
-      { songId: 's_you_oughta_know', isEncore: false, stageNote: '105 BPM' },
-      { songId: 's_nobodys_wife', isEncore: false, stageNote: '98 BPM' },
-      { songId: 's_paranoid', isEncore: false, stageNote: '155 BPM • Echo+Harmonizer' },
-      { songId: 's_ziggy_stardust', isEncore: false, stageNote: '80 BPM' },
-      { songId: 's_creep', isEncore: false, stageNote: '92 BPM' },
-      { songId: 's_sweet_child_o_mine', isEncore: false, stageNote: '125 BPM' },
-    ]
-  },
-  {
-    id: 'set_100426',
-    name: 'Scaletta_100426 Concerto Hard Rock Cafè 10/04/2026',
-    concertId: 'c_10',
-    items: [
-      { songId: 's_self_control', isEncore: false, stageNote: '117 BPM' },
-      { songId: 's_time_is_running_out', isEncore: false, stageNote: '118 BPM' },
-      { songId: 's_came_as_you_are', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_wicked_game', isEncore: false, stageNote: '120 BPM' },
-      { songId: 's_comfortably_numb', isEncore: false, stageNote: '65 BPM' },
-      { songId: 's_sole_spento', isEncore: false, stageNote: '86 BPM' },
-      { songId: 's_black', isEncore: false, stageNote: '77 BPM' },
-      { songId: 's_song_2', isEncore: false, stageNote: '130 BPM' },
-      { songId: 's_mr_brightside', isEncore: false, stageNote: '148 BPM • Megaphone Inizio' },
-      { songId: 's_come_together', isEncore: false, stageNote: '89 BPM • Megaphone Strofe' },
-      { songId: 's_you_oughta_know', isEncore: false, stageNote: '105 BPM' },
-      { songId: 's_nobodys_wife', isEncore: false, stageNote: '98 BPM' },
-      { songId: 's_paranoid', isEncore: false, stageNote: '155 BPM • Echo+Harmonizer' },
-      { songId: 's_plug_in_baby', isEncore: false, stageNote: '135 BPM' },
-      { songId: 's_ziggy_stardust', isEncore: false, stageNote: '80 BPM' },
-      { songId: 's_creep', isEncore: false, stageNote: '92 BPM' },
-      { songId: 's_sweet_child_o_mine', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_basket_case', isEncore: false, stageNote: '175 BPM' },
-      { songId: 's_you_shook_me', isEncore: false, stageNote: '125 BPM' },
-      { songId: 's_sympathy_for_the_devil', isEncore: false, stageNote: '116 BPM' },
-      { songId: 's_blitzkrieg_bop', isEncore: true, stageNote: 'BIS1 • 177 BPM' },
-      { songId: 's_knockin_on_heavens_door', isEncore: true, stageNote: 'BIS2 • 66 BPM' },
-    ]
-  },
 ];
 
 const INITIAL_FINANCES = [
@@ -479,55 +294,18 @@ const INITIAL_FINANCES = [
 ];
 
 const INITIAL_CALENDAR = [
-  { id: 'cal_2026_04_10', date: '2026-04-10', type: 'C', title: 'Concerto Hard Rock Cafè (FI)', unavailable: [], notes: 'Data C da Calendario26', notifyEnabled: false },
-  { id: 'cal_2026_05_01', date: '2026-05-01', type: 'C', title: 'Concerto Combo Social Club (FI)', unavailable: [], notes: 'Data C da Calendario26', notifyEnabled: false },
-  { id: 'cal_2026_05_31', date: '2026-05-31', type: 'C', title: 'Concerto The Stony Pub (FI)', unavailable: [], notes: 'Data C da Calendario26', notifyEnabled: false },
-  { id: 'cal_2026_07_10', date: '2026-07-10', type: 'C', title: 'Concerto Circolo Anchetta (FI)', unavailable: [], notes: 'Data C da Calendario26', notifyEnabled: false },
-  { id: 'cal_2026_07_24', date: '2026-07-24', type: 'C', title: 'Concerto Riva Sud Beach Bar (FI)', unavailable: [], notes: 'Data C da Calendario26', notifyEnabled: false },
-  { id: 'cal_2026_08_01', date: '2026-08-01', type: 'C', title: 'Concerto Le Murate (FI)', unavailable: [], notes: 'Data C da Calendario26', notifyEnabled: false },
-  { id: 'cal_2026_09_05', date: '2026-09-05', type: 'C', title: 'Concerto Fico Bistrot (FI)', unavailable: [], notes: 'Data C da Calendario26', notifyEnabled: false },
-  { id: 'cal_2026_11_28', date: '2026-11-28', type: 'C', title: 'Concerto Hard Rock Cafè (FI)', unavailable: [], notes: 'Concerto #17', notifyEnabled: false },
   { id: 'cal_2026_12_19', date: '2026-12-19', type: 'C', title: 'Concerto The Stellar (FI)', unavailable: [], notes: 'Prossimo Live #18', notifyEnabled: true },
-  { id: 'cal_2026_01_19', date: '2026-01-19', type: 'P', title: 'Prove Time Twisters', unavailable: ['Francesco'], notes: 'P per Carlotta, Filippo, Gianni, Marco, Piranha, Tiziano; X per Francesco', notifyEnabled: false },
-  { id: 'cal_2026_01_27', date: '2026-01-27', type: 'P', title: 'Prove Time Twisters', unavailable: [], notes: 'P per tutti i componenti', notifyEnabled: false },
-  { id: 'cal_2026_02_04', date: '2026-02-04', type: 'P', title: 'Prove Time Twisters', unavailable: [], notes: 'P per tutti i componenti', notifyEnabled: false },
-  { id: 'cal_2026_02_26', date: '2026-02-26', type: 'P', title: 'Prove Time Twisters', unavailable: [], notes: 'P per tutti i componenti', notifyEnabled: false },
-  { id: 'cal_2026_03_13', date: '2026-03-13', type: 'P', title: 'Prove Time Twisters', unavailable: ['Gianni', 'Piranha', 'Tiziano'], notes: 'P per Carlotta, Filippo, Francesco, Marco', notifyEnabled: false },
-  { id: 'cal_2026_03_20', date: '2026-03-20', type: 'P', title: 'Prove Time Twisters', unavailable: ['Gianni', 'Piranha', 'Tiziano'], notes: 'P per Carlotta, Filippo, Francesco, Marco', notifyEnabled: false },
-  { id: 'cal_2026_04_02', date: '2026-04-02', type: 'P', title: 'Prove Time Twisters', unavailable: ['Gianni'], notes: 'P per Carlotta, Filippo, Francesco, Marco, Piranha, Tiziano', notifyEnabled: false },
-  { id: 'cal_2026_06_04', date: '2026-06-04', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_05', date: '2026-06-05', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_11', date: '2026-06-11', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_12', date: '2026-06-12', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_13', date: '2026-06-13', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_14', date: '2026-06-14', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_15', date: '2026-06-15', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_16', date: '2026-06-16', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_17', date: '2026-06-17', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_18', date: '2026-06-18', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_19', date: '2026-06-19', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
-  { id: 'cal_2026_06_20', date: '2026-06-20', type: 'X', title: 'Indisponibilità (X)', unavailable: ['Gianni'], notes: 'Gianni segnato X', notifyEnabled: false },
 ];
 
 const INITIAL_NOTIFICATIONS = [
   {
-    id: 'notif_init_1',
+    id: 'notif_welcome',
     type: 'concert',
-    title: 'Prossimo Live: The Stellar (19/12/2026)',
-    message: 'Scaletta_191226 pronta con 22 brani e note palco per tutti gli strumenti.',
+    title: 'Prossimo Live: The Stellar (FI)',
+    message: 'Scaletta_191226 pronta (22 brani). Ricordate di segnare le disponibilità in calendario!',
     targetTab: 'setlist',
     author: 'Marco',
-    createdAt: '2026-12-01T10:00:00.000Z',
-    readBy: []
-  },
-  {
-    id: 'notif_init_2',
-    type: 'finance',
-    title: 'Saldo Cassa Comune: € 975,00',
-    message: 'Riepilogo allineato al foglio Excel (€ 2.250,00 entrate / € 1.275,00 uscite).',
-    targetTab: 'cassa',
-    author: 'Marco',
-    createdAt: '2026-12-01T10:05:00.000Z',
+    createdAt: '2026-12-01T18:00:00.000Z',
     readBy: []
   }
 ];
@@ -543,52 +321,53 @@ const TypeBadge = ({ type }) => {
 };
 
 // ============================================================================
-// MAIN APPLICATION COMPONENT
+// MAIN APPLICATION
 // ============================================================================
 export function App() {
   const [user, setUser] = useState(null);
-  
-  
   const [activeMember, setActiveMember] = useState(() => {
-  if (typeof window !== 'undefined') {
-    const params = new URLSearchParams(window.location.search);
-    const fromUrl = params.get('chi') || params.get('utente');
-    if (fromUrl) {
-      const matched = BAND_MEMBERS.find(m => m.id.toLowerCase() === fromUrl.trim().toLowerCase());
-      if (matched) {
-        localStorage.setItem('tt_active_member', matched.id);
-        return matched.id;
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const fromUrl = params.get('chi') || params.get('utente');
+      if (fromUrl) {
+        const matched = BAND_MEMBERS.find(m => m.id.toLowerCase() === fromUrl.trim().toLowerCase());
+        if (matched) {
+          localStorage.setItem('tt_active_member', matched.id);
+          return matched.id;
+        }
+      }
+      const saved = localStorage.getItem('tt_active_member');
+      if (saved && BAND_MEMBERS.some(m => m.id === saved)) {
+        return saved;
       }
     }
-    const saved = localStorage.getItem('tt_active_member');
-    if (saved && BAND_MEMBERS.some(m => m.id === saved)) {
-      return saved;
+    return 'Marco';
+  });
+
+  const [showWelcomePicker, setShowWelcomePicker] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const hasUrlMember = Boolean(params.get('chi') || params.get('utente'));
+      const hasSavedMember = Boolean(localStorage.getItem('tt_active_member'));
+      return !hasUrlMember && !hasSavedMember;
     }
-  }
-  return 'Marco';
-});
+    return false;
+  });
 
-const [showWelcomePicker, setShowWelcomePicker] = useState(() => {
-  if (typeof window !== 'undefined') {
-    const params = new URLSearchParams(window.location.search);
-    const hasUrlMember = Boolean(params.get('chi') || params.get('utente'));
-    const hasSavedMember = Boolean(localStorage.getItem('tt_active_member'));
-    return !hasUrlMember && !hasSavedMember;
-  }
-  return false;
-});
+  const handleSelectMember = (memberId) => {
+    setActiveMember(memberId);
+    if (typeof window !== 'undefined') {
+      localStorage.setItem('tt_active_member', memberId);
+    }
+    setShowWelcomePicker(false);
+  };
 
-const handleSelectMember = (memberId) => {
-  setActiveMember(memberId);
-  if (typeof window !== 'undefined') {
-    localStorage.setItem('tt_active_member', memberId);
-  }
-  setShowWelcomePicker(false);
-};
-  
-  
   const [activeTab, setActiveTab] = useState('home');
+  const [toast, setToast] = useState(null);
+  const [isSeeding, setIsSeeding] = useState(false);
+  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
 
+  // Firestore synced collections
   const [songs, setSongs] = useState([]);
   const [proposals, setProposals] = useState([]);
   const [concerts, setConcerts] = useState([]);
@@ -596,37 +375,34 @@ const handleSelectMember = (memberId) => {
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [finances, setFinances] = useState([]);
   const [notifications, setNotifications] = useState([]);
-  const [isSeeding, setIsSeeding] = useState(false);
-  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+
+  // Notification Center Drawer
   const [isNotifPanelOpen, setIsNotifPanelOpen] = useState(false);
-
-  const [toast, setToast] = useState(null);
-  const showToast = (msg, type = 'success') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3600);
-  };
-
-  const isFirstNotifLoadRef = useRef(true);
   const knownNotifIdsRef = useRef(new Set());
+  const isFirstNotifLoadRef = useRef(true);
 
-  // Repertorio State
-  const [songViewMode, setSongViewMode] = useState('grid');
+  // Repertorio UI States
+  const [songViewMode, setSongViewMode] = useState('list');
   const [songSearch, setSongSearch] = useState('');
   const [songFilter, setSongFilter] = useState('ALL');
-  const [isSongModalOpen, setIsSongModalOpen] = useState(false);
   const [editingSong, setEditingSong] = useState(null);
+  const [isSongModalOpen, setIsSongModalOpen] = useState(false);
   const [quickAddSong, setQuickAddSong] = useState(null);
 
-  // Nuove Proposte State
-  const [propViewMode, setPropViewMode] = useState('grid');
+  // Nuove Proposte UI States
+  const [propViewMode, setPropViewMode] = useState('list');
   const [isPropModalOpen, setIsPropModalOpen] = useState(false);
   const [selectedPropModal, setSelectedPropModal] = useState(null);
   const [newProp, setNewProp] = useState({ title: '', artist: '', key: '', link: '', status: 'Da provare' });
 
-  // Setlist & Stage Mode State
+  // Setlist & Stage Mode UI States
   const [selectedSetlistId, setSelectedSetlistId] = useState('set_191226');
   const [stageMode, setStageMode] = useState(false);
   const [stageMemberFilter, setStageMemberFilter] = useState('ALL');
+  const [isNewSetlistModalOpen, setIsNewSetlistModalOpen] = useState(false);
+  const [newSetlistForm, setNewSetlistForm] = useState({ name: '', concertId: '' });
+
+  // Stampa Dinamica A4 UI States
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
   const [printCols, setPrintCols] = useState({
     artist: false,
@@ -639,6 +415,42 @@ const handleSelectMember = (memberId) => {
     totta: false,
   });
 
+  // Concerti UI States
+  const [concertViewMode, setConcertViewMode] = useState('list');
+  const [selectedConcertDetail, setSelectedConcertDetail] = useState(null);
+  const [isConcertModalOpen, setIsConcertModalOpen] = useState(false);
+  const [newConcert, setNewConcert] = useState({
+    date: '', venue: '', city: 'Firenze', status: 'Prossimo', cachet: 200,
+    lineup: BAND_MEMBERS.map(m => m.id), notes: ''
+  });
+
+  // Calendario UI States
+  const [calYear, setCalYear] = useState(2026);
+  const [calMonth, setCalMonth] = useState(11);
+  const [calViewMode, setCalViewMode] = useState('month');
+  const [selectedDayStr, setSelectedDayStr] = useState('2026-12-19');
+  const [dayEventForm, setDayEventForm] = useState({ type: 'P', title: '', notes: '', notifyEnabled: false });
+
+  // Cassa Comune UI States
+  const [financeYearFilter, setFinanceYearFilter] = useState('ALL');
+  const [isFinanceModalOpen, setIsFinanceModalOpen] = useState(false);
+  const [newFinance, setNewFinance] = useState({
+    date: new Date().toISOString().split('T')[0],
+    type: 'in',
+    category: 'Cachet Live',
+    description: '',
+    amount: '',
+    notes: ''
+  });
+
+  const showToast = (msg, type = 'success') => {
+    setToast({ msg, type });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  // ============================================================================
+  // FUNZIONE STAMPA DINAMICA SU SINGOLA PAGINA A4 (FOGLIO PULITO ISOLATO)
+  // ============================================================================
   const handlePrintA4 = () => {
     if (!activeSetlist) return;
 
@@ -699,7 +511,6 @@ const handleSelectMember = (memberId) => {
       })
       .join('');
 
-    // Calcola dimensione font automatica per far stare tutto in 1 sola pagina A4
     const count = activeSetlist.items.length;
     const fontSize = count > 24 ? '8.5pt' : count > 18 ? '9.5pt' : '10.5pt';
     const cellPad = count > 24 ? '3px 5px' : count > 18 ? '4px 6px' : '5px 7px';
@@ -777,7 +588,6 @@ const handleSelectMember = (memberId) => {
         </body>
       </html>`;
 
-    // Usa un iframe nascosto per stampare il foglio A4 pulito senza popup bloccati
     const oldFrame = document.getElementById('tt-print-frame');
     if (oldFrame) oldFrame.remove();
 
@@ -802,53 +612,7 @@ const handleSelectMember = (memberId) => {
     }, 200);
   };
 
-  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
-  const [printCols, setPrintCols] = useState({
-    artist: false,
-    key: true,
-    chords: false,
-    bpm: true,
-    bass2: false,
-    acoustic: false,
-    vocalFx: false,
-    totta: false,
-  });
-  const [isNewSetlistModalOpen, setIsNewSetlistModalOpen] = useState(false);
-  const [newSetlistForm, setNewSetlistForm] = useState({ name: '', concertId: '' });
-
-  // Concerti State
-  const [concertViewMode, setConcertViewMode] = useState('grid');
-  const [selectedConcertDetail, setSelectedConcertDetail] = useState(null);
-  const [isConcertModalOpen, setIsConcertModalOpen] = useState(false);
-  const [newConcert, setNewConcert] = useState({
-    date: '', venue: '', city: 'Firenze', status: 'Prossimo', cachet: 200,
-    lineup: BAND_MEMBERS.map(m => m.id), notes: ''
-  });
-
-  // Calendario State
-  const [calYear, setCalYear] = useState(2026);
-  const [calMonth, setCalMonth] = useState(11);
-  const [calViewMode, setCalViewMode] = useState('month');
-  const [selectedDayStr, setSelectedDayStr] = useState('2026-12-19');
-  const [dayEventForm, setDayEventForm] = useState({
-    type: 'P',
-    title: '',
-    notes: '',
-    notifyEnabled: false
-  });
-
-  // Cassa Comune State
-  const [financeYearFilter, setFinanceYearFilter] = useState('ALL');
-  const [isFinanceModalOpen, setIsFinanceModalOpen] = useState(false);
-  const [newFinance, setNewFinance] = useState({
-    date: new Date().toISOString().split('T')[0],
-    type: 'in',
-    category: 'Cachet Live',
-    description: '',
-    amount: '',
-    notes: ''
-  });
-
+  // Web Notification helper
   const triggerDeviceNotification = async (title, body) => {
     try {
       if (typeof window !== 'undefined' && 'Notification' in window) {
@@ -881,6 +645,7 @@ const handleSelectMember = (memberId) => {
     }
   };
 
+  // 1. Firebase Auth Initialization
   useEffect(() => {
     const initAuth = async () => {
       try {
@@ -898,6 +663,7 @@ const handleSelectMember = (memberId) => {
     return () => unsub();
   }, []);
 
+  // 2. Seed / Reset Database
   const seedInitialData = async (wipeExisting = false) => {
     if (!user || isSeeding) return;
     setIsSeeding(true);
@@ -948,9 +714,9 @@ const handleSelectMember = (memberId) => {
     }
   };
 
+  // 3. Real-time Firestore Listeners
   useEffect(() => {
     if (!user) return;
-
     let initialCheckDone = false;
 
     const unsubSongs = onSnapshot(
@@ -964,8 +730,7 @@ const handleSelectMember = (memberId) => {
           seedInitialData(false);
         }
         initialCheckDone = true;
-      },
-      (err) => console.error("Songs listener error:", err)
+      }
     );
 
     const unsubProposals = onSnapshot(
@@ -978,8 +743,7 @@ const handleSelectMember = (memberId) => {
           return numA - numB;
         });
         setProposals(list);
-      },
-      (err) => console.error("Proposals listener error:", err)
+      }
     );
 
     const unsubConcerts = onSnapshot(
@@ -988,25 +752,21 @@ const handleSelectMember = (memberId) => {
         const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
         list.sort((a, b) => b.date.localeCompare(a.date));
         setConcerts(list);
-      },
-      (err) => console.error("Concerts listener error:", err)
+      }
     );
 
     const unsubSetlists = onSnapshot(
       collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`),
       (snap) => {
-        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
-        setSetlists(list);
-      },
-      (err) => console.error("Setlists listener error:", err)
+        setSetlists(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+      }
     );
 
     const unsubCalendar = onSnapshot(
       collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`),
       (snap) => {
         setCalendarEvents(snap.docs.map(d => ({ id: d.id, ...d.data() })));
-      },
-      (err) => console.error("Calendar listener error:", err)
+      }
     );
 
     const unsubFinances = onSnapshot(
@@ -1018,8 +778,7 @@ const handleSelectMember = (memberId) => {
           return (a.seq || 0) - (b.seq || 0);
         });
         setFinances(list);
-      },
-      (err) => console.error("Finances listener error:", err)
+      }
     );
 
     const unsubNotifications = onSnapshot(
@@ -1041,8 +800,7 @@ const handleSelectMember = (memberId) => {
           });
         }
         setNotifications(list);
-      },
-      (err) => console.error("Notifications listener error:", err)
+      }
     );
 
     return () => {
@@ -1096,9 +854,7 @@ const handleSelectMember = (memberId) => {
     }
   };
 
-  // ============================================================================
   // REPERTORIO HANDLERS
-  // ============================================================================
   const filteredSongs = useMemo(() => {
     return songs.filter(s => {
       const matchSearch =
@@ -1177,9 +933,7 @@ const handleSelectMember = (memberId) => {
     }
   };
 
-  // ============================================================================
   // NUOVE PROPOSTE HANDLERS
-  // ============================================================================
   const handleAddProposal = async (e) => {
     e.preventDefault();
     if (!user || !newProp.title.trim()) return;
@@ -1263,22 +1017,21 @@ const handleSelectMember = (memberId) => {
     }
   };
 
-const handleDeleteProposal = async (prop) => {
-  if (!user) return;
-  try {
-    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`, prop.id));
-    if (selectedPropModal?.id === prop.id) {
-      setSelectedPropModal(null);
+  const handleDeleteProposal = async (prop) => {
+    if (!user) return;
+    try {
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`, prop.id));
+      if (selectedPropModal?.id === prop.id) {
+        setSelectedPropModal(null);
+      }
+      showToast(`Proposta "${prop.title}" eliminata`, 'info');
+    } catch (err) {
+      console.error(err);
+      showToast("Errore durante l'eliminazione della proposta", 'error');
     }
-    showToast(`Proposta "${prop.title}" eliminata`, 'info');
-  } catch (err) {
-    console.error(err);
-    showToast("Errore durante l'eliminazione della proposta", 'error');
-  }
-};
-  // ============================================================================
-  // SETLIST BUILDER & STAGE MODE HANDLERS
-  // ============================================================================
+  };
+
+  // SETLIST BUILDER HANDLERS
   const activeSetlist = useMemo(() => {
     return setlists.find(s => s.id === selectedSetlistId) || setlists.find(s => s.id === 'set_191226') || setlists[0] || null;
   }, [setlists, selectedSetlistId]);
@@ -1330,9 +1083,7 @@ const handleDeleteProposal = async (prop) => {
     }
   };
 
-  // ============================================================================
   // CONCERTI HANDLERS
-  // ============================================================================
   const handleAddConcert = async (e) => {
     e.preventDefault();
     if (!user || !newConcert.venue.trim() || !newConcert.date) return;
@@ -1366,9 +1117,7 @@ const handleDeleteProposal = async (prop) => {
     }
   };
 
-  // ============================================================================
-  // CALENDARIO & CAMPANELLINA PROMEMORIA HANDLERS
-  // ============================================================================
+  // CALENDARIO HANDLERS
   const selectedDayEvents = useMemo(() => {
     return calendarEvents.filter(ev => ev.date === selectedDayStr);
   }, [calendarEvents, selectedDayStr]);
@@ -1504,9 +1253,7 @@ const handleDeleteProposal = async (prop) => {
     }
   };
 
-  // ============================================================================
-  // CASSA COMUNE HANDLERS & STATS
-  // ============================================================================
+  // CASSA COMUNE HANDLERS
   const financeStats = useMemo(() => {
     const filtered = financeYearFilter === 'ALL'
       ? finances
@@ -1752,51 +1499,12 @@ const handleDeleteProposal = async (prop) => {
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [calendarEvents]);
 
+  // ============================================================================
+  // MAIN APP LAYOUT
+  // ============================================================================
   return (
     <div className="min-h-screen bg-[#08090C] text-[#F5F2EB] font-sans selection:bg-[#C94A4A] selection:text-[#F5F2EB] pb-24 md:pb-10">
-      <style>{`
-        @media print {
-          @page { size: A4 portrait; margin: 8mm; }
-          html, body {
-            background: white !important;
-            color: black !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            -webkit-print-color-adjust: exact;
-            print-color-adjust: exact;
-          }
-          .no-print { display: none !important; }
-          .print-only { display: block !important; }
-          .print-a4-sheet {
-            width: 100% !important;
-            max-width: 100% !important;
-            margin: 0 !important;
-            padding: 0 !important;
-            page-break-inside: avoid;
-            break-inside: avoid;
-          }
-          .print-a4-table {
-            width: 100% !important;
-            border-collapse: collapse !important;
-            font-size: 9.5pt !important;
-            line-height: 1.2 !important;
-          }
-          .print-a4-table th,
-          .print-a4-table td {
-            border: 1px solid #222 !important;
-            padding: 3.5px 6px !important;
-            color: #000 !important;
-            vertical-align: middle !important;
-          }
-          .print-a4-table th {
-            background-color: #efefef !important;
-            font-weight: 800 !important;
-            text-transform: uppercase !important;
-            font-size: 8pt !important;
-          }
-        }
-      `}</style>
-
+      {/* Toast Notification */}
       {toast && (
         <div className="fixed bottom-20 md:bottom-6 right-4 left-4 sm:left-auto sm:max-w-md z-50 flex items-center gap-3 px-4 py-3.5 rounded-2xl shadow-2xl border bg-[#13171F] border-[#C8A252]/70 text-[#F5F2EB]">
           <BellRing className="w-5 h-5 text-[#C8A252] shrink-0" />
@@ -1805,7 +1513,7 @@ const handleDeleteProposal = async (prop) => {
       )}
 
       {/* TOP HEADER */}
-      <header className="sticky top-0 z-30 bg-[#08090C]/95 backdrop-blur-md border-b border-[#232B38] no-print">
+      <header className="sticky top-0 z-30 bg-[#08090C]/95 backdrop-blur-md border-b border-[#232B38]">
         <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -1879,6 +1587,7 @@ const handleDeleteProposal = async (prop) => {
           </div>
         </div>
 
+        {/* Desktop Navigation Tabs */}
         <nav className="max-w-7xl mx-auto px-4 hidden md:flex items-center gap-1 border-t border-[#1D2430] pt-1 overflow-x-auto">
           {[
             { id: 'home', label: 'Home', icon: Home },
@@ -1919,7 +1628,8 @@ const handleDeleteProposal = async (prop) => {
         </nav>
       </header>
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#08090C]/95 backdrop-blur-md border-t border-[#232B38] grid grid-cols-7 py-1.5 px-0.5 no-print">
+      {/* Mobile Bottom Navigation Bar */}
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#08090C]/95 backdrop-blur-md border-t border-[#232B38] grid grid-cols-7 py-1.5 px-0.5">
         {[
           { id: 'home', label: 'Home', icon: Home },
           { id: 'repertorio', label: 'Brani', icon: Music },
@@ -1946,8 +1656,12 @@ const handleDeleteProposal = async (prop) => {
         })}
       </nav>
 
-      {/* MAIN CONTENT AREA */}
+      {/* ===================================================================== */}
+      {/* MAIN CONTENT AREA                                                     */}
+      {/* ===================================================================== */}
       <main className="max-w-7xl mx-auto px-4 py-6">
+
+        {/* TAB 0: HOME PAGE */}
         {activeTab === 'home' && (
           <div className="space-y-6">
             <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-[#13171F] via-[#08090C] to-[#2A151B]/70 border border-[#232B38] p-6 md:p-8 shadow-2xl">
@@ -1956,7 +1670,7 @@ const handleDeleteProposal = async (prop) => {
 
               <div className="relative flex flex-col md:flex-row items-center gap-6 md:gap-9">
                 <div className="shrink-0">
-                  <TimeTwistersEmblem className="w-40 h-40 md:w-48 md:h-48" />
+                  <TimeTwistersEmblem className="w-28 h-28 md:w-36 md:h-36" />
                 </div>
 
                 <div className="text-center md:text-left flex-1 space-y-3">
@@ -2020,7 +1734,7 @@ const handleDeleteProposal = async (prop) => {
                   {
                     id: 'setlist',
                     title: 'Setlist & Palco',
-                    subtitle: `Scaletta_191226 The Stellar & archivio live • Modalità Palco ad alto contrasto`,
+                    subtitle: `Scaletta_191226 The Stellar & archivio live • Stampa A4 personalizzabile e Palco`,
                     icon: ListMusic,
                     accent: 'from-[#271820] to-[#13171F] border-[#9E3337]/45 hover:border-[#D85B5B]',
                     iconBg: 'bg-[#9E3337] text-[#F5F2EB]',
@@ -2086,89 +1800,10 @@ const handleDeleteProposal = async (prop) => {
                 })}
               </div>
             </div>
-
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-              <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-black uppercase tracking-wider text-[#C8A252] flex items-center gap-2">
-                    <BellRing className="w-4 h-4" /> Ultime Notifiche Band
-                  </h3>
-                  <button
-                    onClick={() => setIsNotifPanelOpen(true)}
-                    className="text-xs font-bold text-[#9BA3B0] hover:text-[#F5F2EB]"
-                  >
-                    Vedi tutte ({notifications.length})
-                  </button>
-                </div>
-                {notifications.length === 0 ? (
-                  <p className="text-xs text-[#697485] italic">Nessuna notifica recente.</p>
-                ) : (
-                  <div className="space-y-2">
-                    {notifications.slice(0, 3).map(n => (
-                      <div
-                        key={n.id}
-                        onClick={() => {
-                          markNotificationAsRead(n);
-                          if (n.targetTab) setActiveTab(n.targetTab);
-                        }}
-                        className="p-3 rounded-xl bg-[#08090C]/80 border border-[#232B38] hover:border-[#4E7D96]/60 cursor-pointer transition"
-                      >
-                        <div className="flex items-center justify-between gap-2">
-                          <span className="text-xs font-black text-[#F5F2EB]">{n.title}</span>
-                          <span className="text-[10px] text-[#697485]">
-                            {n.createdAt ? new Date(n.createdAt).toLocaleDateString('it-IT') : ''}
-                          </span>
-                        </div>
-                        <p className="text-xs text-[#9BA3B0] mt-0.5">{n.message}</p>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <h3 className="text-sm font-black uppercase tracking-wider text-[#7BB0CC] flex items-center gap-2">
-                    <CalendarIcon className="w-4 h-4" /> Promemoria Calendario Attivi
-                  </h3>
-                  <button
-                    onClick={() => setActiveTab('calendario')}
-                    className="text-xs font-bold text-[#9BA3B0] hover:text-[#F5F2EB]"
-                  >
-                    Apri Calendario
-                  </button>
-                </div>
-                {activeCalendarReminders.length === 0 ? (
-                  <p className="text-xs text-[#697485] italic">
-                    Nessun promemoria attivo. Attiva la campanellina su un evento nel Calendario!
-                  </p>
-                ) : (
-                  <div className="space-y-2">
-                    {activeCalendarReminders.slice(0, 3).map(ev => (
-                      <div
-                        key={ev.id}
-                        onClick={() => {
-                          setSelectedDayStr(ev.date);
-                          setActiveTab('calendario');
-                        }}
-                        className="p-3 rounded-xl bg-[#08090C]/80 border border-[#C8A252]/35 hover:border-[#C8A252]/70 flex items-center justify-between cursor-pointer transition"
-                      >
-                        <div>
-                          <span className="text-xs font-black text-[#C8A252]">
-                            {new Date(`${ev.date}T12:00:00`).toLocaleDateString('it-IT', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })}
-                          </span>
-                          <p className="text-xs font-bold text-[#F5F2EB] mt-0.5">{ev.title}</p>
-                        </div>
-                        <BellRing className="w-4 h-4 text-[#C8A252] shrink-0" />
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-            </div>
           </div>
         )}
 
+        {/* TAB 1: REPERTORIO */}
         {activeTab === 'repertorio' && (
           <div className="space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
@@ -2186,11 +1821,8 @@ const handleDeleteProposal = async (prop) => {
                   <button
                     type="button"
                     onClick={() => setSongViewMode('list')}
-                    title="Vista Lista semplice (Titolo e Artista)"
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                      songViewMode === 'list'
-                        ? 'bg-[#C94A4A] text-[#F5F2EB] shadow'
-                        : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
+                      songViewMode === 'list' ? 'bg-[#C94A4A] text-[#F5F2EB] shadow' : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
                     }`}
                   >
                     <List className="w-4 h-4" />
@@ -2199,11 +1831,8 @@ const handleDeleteProposal = async (prop) => {
                   <button
                     type="button"
                     onClick={() => setSongViewMode('grid')}
-                    title="Vista Griglia dettagliata"
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                      songViewMode === 'grid'
-                        ? 'bg-[#C94A4A] text-[#F5F2EB] shadow'
-                        : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
+                      songViewMode === 'grid' ? 'bg-[#C94A4A] text-[#F5F2EB] shadow' : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
                     }`}
                   >
                     <LayoutGrid className="w-4 h-4" />
@@ -2427,6 +2056,7 @@ const handleDeleteProposal = async (prop) => {
           </div>
         )}
 
+        {/* TAB 2: NUOVE PROPOSTE */}
         {activeTab === 'proposte' && (
           <div className="space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
@@ -2445,11 +2075,8 @@ const handleDeleteProposal = async (prop) => {
                   <button
                     type="button"
                     onClick={() => setPropViewMode('list')}
-                    title="Vista Lista semplice (Titolo e Artista)"
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                      propViewMode === 'list'
-                        ? 'bg-[#C8A252] text-[#08090C] shadow'
-                        : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
+                      propViewMode === 'list' ? 'bg-[#C8A252] text-[#08090C] shadow' : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
                     }`}
                   >
                     <List className="w-4 h-4" />
@@ -2458,11 +2085,8 @@ const handleDeleteProposal = async (prop) => {
                   <button
                     type="button"
                     onClick={() => setPropViewMode('grid')}
-                    title="Vista Griglia dettagliata"
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                      propViewMode === 'grid'
-                        ? 'bg-[#C8A252] text-[#08090C] shadow'
-                        : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
+                      propViewMode === 'grid' ? 'bg-[#C8A252] text-[#08090C] shadow' : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
                     }`}
                   >
                     <LayoutGrid className="w-4 h-4" />
@@ -2513,14 +2137,14 @@ const handleDeleteProposal = async (prop) => {
 
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-xs font-bold text-[#8EC0DB] bg-[#4E7D96]/15 border border-[#4E7D96]/35 px-2 py-0.5 rounded-lg">
-                          👍 {yesCount} 
+                          👍 {yesCount}
                         </span>
                         {isPromoted && (
                           <span className="hidden sm:inline-block text-[11px] font-bold text-[#DFBE75] bg-[#C8A252]/20 px-2 py-0.5 rounded-lg">
                             In Repertorio
                           </span>
                         )}
-						<button
+                        <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
@@ -2592,19 +2216,6 @@ const handleDeleteProposal = async (prop) => {
                           </select>
                         </div>
 
-                        {prop.link && (
-                          <div className="mt-2">
-                            <a
-                              href={prop.link}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="text-xs text-[#C94A4A] hover:underline inline-flex items-center gap-1 font-bold"
-                            >
-                              Ascolta riferimento <ExternalLink className="w-3 h-3" />
-                            </a>
-                          </div>
-                        )}
-
                         <div className="mt-4 bg-[#08090C]/70 p-3 rounded-xl border border-[#1D2430]">
                           <div className="flex items-center justify-between text-xs mb-2">
                             <span className="text-[#9BA3B0] font-semibold">Voti della band:</span>
@@ -2646,9 +2257,7 @@ const handleDeleteProposal = async (prop) => {
                           <button
                             onClick={() => handleVoteProposal(prop, 'yes')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                              myVote === 'yes'
-                                ? 'bg-[#4E7D96] border-[#8EC0DB] text-[#F5F2EB]'
-                                : 'bg-[#19202B] border-[#232B38] text-[#D4D8DF] hover:bg-[#232C3B]'
+                              myVote === 'yes' ? 'bg-[#4E7D96] border-[#8EC0DB] text-[#F5F2EB]' : 'bg-[#19202B] border-[#232B38] text-[#D4D8DF]'
                             }`}
                           >
                             👍 Sì
@@ -2656,9 +2265,7 @@ const handleDeleteProposal = async (prop) => {
                           <button
                             onClick={() => handleVoteProposal(prop, 'maybe')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                              myVote === 'maybe'
-                                ? 'bg-[#C8A252] border-[#E6C77E] text-[#08090C]'
-                                : 'bg-[#19202B] border-[#232B38] text-[#D4D8DF] hover:bg-[#232C3B]'
+                              myVote === 'maybe' ? 'bg-[#C8A252] border-[#E6C77E] text-[#08090C]' : 'bg-[#19202B] border-[#232B38] text-[#D4D8DF]'
                             }`}
                           >
                             🤔 Forse
@@ -2666,31 +2273,31 @@ const handleDeleteProposal = async (prop) => {
                           <button
                             onClick={() => handleVoteProposal(prop, 'no')}
                             className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                              myVote === 'no'
-                                ? 'bg-[#C94A4A] border-[#E88D8D] text-[#F5F2EB]'
-                                : 'bg-[#19202B] border-[#232B38] text-[#D4D8DF] hover:bg-[#232C3B]'
+                              myVote === 'no' ? 'bg-[#C94A4A] border-[#E88D8D] text-[#F5F2EB]' : 'bg-[#19202B] border-[#232B38] text-[#D4D8DF]'
                             }`}
                           >
                             👎 No
                           </button>
                         </div>
 
-                        {!isPromoted && (
+                        <div className="flex items-center gap-1.5">
+                          {!isPromoted && (
+                            <button
+                              onClick={() => handlePromoteProposal(prop)}
+                              className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#C94A4A] to-[#C8A252] hover:opacity-95 text-[#F5F2EB] text-xs font-black flex items-center gap-1.5 shadow"
+                            >
+                              <Award className="w-3.5 h-3.5" /> Promuovi in Repertorio
+                            </button>
+                          )}
                           <button
-                            onClick={() => handlePromoteProposal(prop)}
-                            className="px-3 py-1.5 rounded-xl bg-gradient-to-r from-[#C94A4A] to-[#C8A252] hover:opacity-95 text-[#F5F2EB] text-xs font-black flex items-center gap-1.5 shadow"
+                            type="button"
+                            onClick={() => handleDeleteProposal(prop)}
+                            title="Elimina proposta"
+                            className="p-2 rounded-xl bg-[#19202B] hover:bg-[#C94A4A]/20 border border-[#232B38] hover:border-[#C94A4A]/50 text-[#9BA3B0] hover:text-[#C94A4A] transition"
                           >
-                            <Award className="w-3.5 h-3.5" /> Promuovi in Repertorio
+                            <Trash2 className="w-4 h-4" />
                           </button>
-                        )}
-						<button
-                          type="button"
-                          onClick={() => handleDeleteProposal(prop)}
-                          title="Elimina proposta"
-                          className="p-2 rounded-xl bg-[#19202B] hover:bg-[#C94A4A]/20 border border-[#232B38] hover:border-[#C94A4A]/50 text-[#9BA3B0] hover:text-[#C94A4A] transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
+                        </div>
                       </div>
                     </div>
                   );
@@ -2700,9 +2307,10 @@ const handleDeleteProposal = async (prop) => {
           </div>
         )}
 
+        {/* TAB 3: SETLIST BUILDER & STAMPA DINAMICA A4 */}
         {activeTab === 'setlist' && (
           <div className="space-y-5">
-            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col lg:flex-row lg:items-center justify-between gap-4 no-print">
+            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
               <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
                 <div className="flex items-center gap-2">
                   <ListMusic className="w-5 h-5 text-[#C94A4A] shrink-0" />
@@ -2732,7 +2340,7 @@ const handleDeleteProposal = async (prop) => {
                   onClick={() => setIsPrintModalOpen(true)}
                   className="px-3.5 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB] text-xs font-bold flex items-center gap-2 border border-[#232B38]"
                 >
-                  <Printer className="w-4 h-4 text-[#C8A252]" /> Stampa / PDF
+                  <Printer className="w-4 h-4 text-[#C8A252]" /> Stampa / PDF (A4)
                 </button>
                 <button
                   onClick={() => {
@@ -2746,14 +2354,12 @@ const handleDeleteProposal = async (prop) => {
               </div>
             </div>
 
-            <div className="flex items-center gap-2 overflow-x-auto pb-1 no-print">
+            <div className="flex items-center gap-2 overflow-x-auto pb-1">
               <span className="text-xs font-bold text-[#9BA3B0] shrink-0">Vista strumento:</span>
               <button
                 onClick={() => setStageMemberFilter('ALL')}
                 className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 border transition ${
-                  stageMemberFilter === 'ALL'
-                    ? 'bg-[#C8A252] text-[#08090C] border-[#E6C77E]'
-                    : 'bg-[#13171F] text-[#9BA3B0] border-[#232B38] hover:text-[#F5F2EB]'
+                  stageMemberFilter === 'ALL' ? 'bg-[#C8A252] text-[#08090C] border-[#E6C77E]' : 'bg-[#13171F] text-[#9BA3B0] border-[#232B38]'
                 }`}
               >
                 Tutti i dettagli
@@ -2763,9 +2369,7 @@ const handleDeleteProposal = async (prop) => {
                   key={m.id}
                   onClick={() => setStageMemberFilter(m.id)}
                   className={`px-3 py-1.5 rounded-xl text-xs font-bold shrink-0 border transition ${
-                    stageMemberFilter === m.id
-                      ? `${m.color} text-white border-[#F5F2EB]/40`
-                      : 'bg-[#13171F] text-[#9BA3B0] border-[#232B38] hover:text-[#F5F2EB]'
+                    stageMemberFilter === m.id ? `${m.color} text-white border-[#F5F2EB]/40` : 'bg-[#13171F] text-[#9BA3B0] border-[#232B38]'
                   }`}
                 >
                   {m.name} ({m.shortRole})
@@ -2773,9 +2377,8 @@ const handleDeleteProposal = async (prop) => {
               ))}
             </div>
 
-            
             {activeSetlist && (
-              <div className="space-y-2.5 no-print">
+              <div className="space-y-2.5">
                 {activeSetlist.items.length === 0 ? (
                   <div className="bg-[#13171F] border border-dashed border-[#232B38] rounded-2xl p-10 text-center text-[#9BA3B0]">
                     Questa scaletta è ancora vuota. Usa il selettore qui sotto per aggiungere brani dal repertorio!
@@ -2801,13 +2404,13 @@ const handleDeleteProposal = async (prop) => {
                           </div>
                         )}
 
-                        <div className={`print-card rounded-2xl p-3.5 md:p-4 border transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
+                        <div className={`rounded-2xl p-3.5 md:p-4 border transition flex flex-col lg:flex-row lg:items-center justify-between gap-3 ${
                           item.isEncore
                             ? 'bg-[#2A151B]/50 border-[#C94A4A]/50'
                             : 'bg-[#13171F] border-[#232B38] hover:border-[#4E7D96]/50'
                         }`}>
                           <div className="flex items-center gap-3">
-                            <div className="flex flex-col items-center no-print">
+                            <div className="flex flex-col items-center">
                               <button
                                 onClick={() => moveSetlistItem(idx, -1)}
                                 disabled={idx === 0}
@@ -2824,8 +2427,6 @@ const handleDeleteProposal = async (prop) => {
                                 <ChevronDown className="w-4 h-4" />
                               </button>
                             </div>
-
-                            <span className="hidden print-only font-black text-lg mr-2">{idx + 1}.</span>
 
                             <div>
                               <div className="flex items-center gap-2 flex-wrap">
@@ -2844,13 +2445,8 @@ const handleDeleteProposal = async (prop) => {
                                   value={item.stageNote || ''}
                                   onChange={(e) => updateItemStageNote(idx, e.target.value)}
                                   placeholder="Aggiungi nota palco..."
-                                  className="bg-[#08090C] border border-[#232B38] focus:border-[#C8A252] rounded-lg px-2.5 py-1 text-xs text-[#DFBE75] placeholder-[#697485] w-full sm:w-96 outline-none no-print"
+                                  className="bg-[#08090C] border border-[#232B38] focus:border-[#C8A252] rounded-lg px-2.5 py-1 text-xs text-[#DFBE75] placeholder-[#697485] w-full sm:w-96 outline-none"
                                 />
-                                {item.stageNote && (
-                                  <span className="hidden print-only text-xs italic font-bold">
-                                    Note: {item.stageNote}
-                                  </span>
-                                )}
                               </div>
                             </div>
                           </div>
@@ -2889,13 +2485,11 @@ const handleDeleteProposal = async (prop) => {
                               )}
                             </div>
 
-                            <div className="flex items-center gap-1.5 no-print">
+                            <div className="flex items-center gap-1.5">
                               <button
                                 onClick={() => toggleItemEncore(idx)}
                                 className={`px-2.5 py-1 rounded-lg text-xs font-black border transition ${
-                                  item.isEncore
-                                    ? 'bg-[#C94A4A] border-[#E88D8D] text-[#F5F2EB]'
-                                    : 'bg-[#19202B] border-[#232B38] text-[#9BA3B0] hover:text-[#F5F2EB]'
+                                  item.isEncore ? 'bg-[#C94A4A] border-[#E88D8D] text-[#F5F2EB]' : 'bg-[#19202B] border-[#232B38] text-[#9BA3B0]'
                                 }`}
                               >
                                 BIS
@@ -2915,7 +2509,7 @@ const handleDeleteProposal = async (prop) => {
                   })
                 )}
 
-                <div className="pt-3 no-print">
+                <div className="pt-3">
                   <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-3 flex flex-col sm:flex-row items-center gap-3">
                     <span className="text-xs font-bold text-[#9BA3B0] whitespace-nowrap">
                       + Inserisci brano in scaletta:
@@ -2945,6 +2539,7 @@ const handleDeleteProposal = async (prop) => {
           </div>
         )}
 
+        {/* TAB 4: CONCERTI */}
         {activeTab === 'concerti' && (
           <div className="space-y-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
@@ -2953,21 +2548,14 @@ const handleDeleteProposal = async (prop) => {
                   <Mic2 className="w-5 h-5 text-[#4E7D96]" />
                   Concerti ({concerts.length} live)
                 </h2>
-                <p className="text-xs text-[#9BA3B0] mt-0.5">
-                  Tutte le 18 date ufficiali dal 04/06/24 (Piazza Savonarola) al 19/12/26 (The Stellar), con formazione storica e attuale.
-                </p>
               </div>
-
               <div className="flex items-center gap-2.5 flex-wrap">
                 <div className="flex items-center bg-[#08090C] p-1 rounded-xl border border-[#232B38]">
                   <button
                     type="button"
                     onClick={() => setConcertViewMode('list')}
-                    title="Vista Lista semplice"
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                      concertViewMode === 'list'
-                        ? 'bg-[#4E7D96] text-[#F5F2EB] shadow'
-                        : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
+                      concertViewMode === 'list' ? 'bg-[#4E7D96] text-[#F5F2EB] shadow' : 'text-[#9BA3B0]'
                     }`}
                   >
                     <List className="w-4 h-4" />
@@ -2976,18 +2564,14 @@ const handleDeleteProposal = async (prop) => {
                   <button
                     type="button"
                     onClick={() => setConcertViewMode('grid')}
-                    title="Vista Griglia dettagliata"
                     className={`px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1.5 transition ${
-                      concertViewMode === 'grid'
-                        ? 'bg-[#4E7D96] text-[#F5F2EB] shadow'
-                        : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
+                      concertViewMode === 'grid' ? 'bg-[#4E7D96] text-[#F5F2EB] shadow' : 'text-[#9BA3B0]'
                     }`}
                   >
                     <LayoutGrid className="w-4 h-4" />
                     <span>Griglia</span>
                   </button>
                 </div>
-
                 <button
                   onClick={() => setIsConcertModalOpen(true)}
                   className="px-4 py-2.5 rounded-xl bg-[#4E7D96] hover:bg-[#5E92AE] text-[#F5F2EB] text-sm font-bold flex items-center gap-2 shadow-lg"
@@ -3065,7 +2649,7 @@ const handleDeleteProposal = async (prop) => {
                       key={concert.id}
                       className={`rounded-2xl p-5 border transition flex flex-col justify-between ${
                         isUpcoming
-                          ? 'bg-gradient-to-br from-[#2A151B]/80 via-[#13171F] to-[#13171F] border-[#C94A4A]/60 shadow-lg shadow-[#C94A4A]/10'
+                          ? 'bg-gradient-to-br from-[#2A151B]/80 via-[#13171F] to-[#13171F] border-[#C94A4A]/60 shadow-lg'
                           : 'bg-[#13171F] border-[#232B38]'
                       }`}
                     >
@@ -3074,9 +2658,7 @@ const handleDeleteProposal = async (prop) => {
                           <div>
                             <div className="flex items-center gap-2">
                               <span className={`px-2.5 py-0.5 rounded-full text-[11px] font-black uppercase ${
-                                isUpcoming
-                                  ? 'bg-[#C94A4A] text-[#F5F2EB] animate-pulse'
-                                  : 'bg-[#1A202C] text-[#9BA3B0]'
+                                isUpcoming ? 'bg-[#C94A4A] text-[#F5F2EB] animate-pulse' : 'bg-[#1A202C] text-[#9BA3B0]'
                               }`}>
                                 {concert.status}
                               </span>
@@ -3089,43 +2671,20 @@ const handleDeleteProposal = async (prop) => {
                               <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {concert.city}
                             </p>
                           </div>
-
                           {concert.cachet > 0 && (
                             <span className="px-2.5 py-1 rounded-xl bg-[#4E7D96]/20 border border-[#4E7D96]/40 text-[#8EC0DB] text-xs font-black">
                               € {concert.cachet}
                             </span>
                           )}
                         </div>
-
                         {concert.notes && (
                           <p className="mt-3 text-xs text-[#D4D8DF] bg-[#08090C]/70 p-2.5 rounded-xl border border-[#1D2430]">
                             {concert.notes}
                           </p>
                         )}
-
-                        <div className="mt-4">
-                          <span className="text-[11px] font-bold text-[#697485] uppercase tracking-wider block mb-1.5">
-                            Presenti ({concert.lineup?.length || 0}):
-                          </span>
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            {(concert.lineup || []).map(memberId => (
-                              <span
-                                key={memberId}
-                                className={`inline-flex items-center gap-1.5 border px-2 py-1 rounded-lg text-xs ${
-                                  memberId === 'Leonardo'
-                                    ? 'bg-[#19202B] border-[#C8A252]/40 text-[#DFBE75]'
-                                    : 'bg-[#08090C] border-[#232B38] text-[#D4D8DF]'
-                                }`}
-                              >
-                                <MemberAvatar memberId={memberId} size="sm" />
-                                <span>{memberId}</span>
-                              </span>
-                            ))}
-                          </div>
-                        </div>
                       </div>
 
-                      <div className="mt-4 pt-3 border-t border-[#1D2430] flex items-center justify-between">
+                      <div className="mt-4 pt-3 border-t border-[#1D2430]">
                         {linkedSetlist ? (
                           <button
                             onClick={() => {
@@ -3157,6 +2716,7 @@ const handleDeleteProposal = async (prop) => {
           </div>
         )}
 
+        {/* TAB 5: CALENDARIO */}
         {activeTab === 'calendario' && (
           <div className="space-y-5">
             <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -3165,9 +2725,6 @@ const handleDeleteProposal = async (prop) => {
                   <CalendarIcon className="w-5 h-5 text-[#4E7D96]" />
                   Calendario — Disponibilità e Promemoria
                 </h2>
-                <p className="text-xs text-[#9BA3B0] mt-0.5">
-                  Segna le tue assenze <strong className="text-[#C94A4A]">(X)</strong>, fissa Prove/Concerti e attiva la <strong className="text-[#C8A252]">Campanellina 🔔</strong> per inviare una notifica in app a tutta la band.
-                </p>
               </div>
 
               <div className="flex flex-wrap items-center gap-2">
@@ -3177,488 +2734,251 @@ const handleDeleteProposal = async (prop) => {
                       key={y}
                       onClick={() => setCalYear(y)}
                       className={`px-3 py-1.5 rounded-lg text-xs font-black transition ${
-                        calYear === y ? 'bg-[#C94A4A] text-[#F5F2EB]' : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
+                        calYear === y ? 'bg-[#C94A4A] text-[#F5F2EB]' : 'text-[#9BA3B0]'
                       }`}
                     >
                       {y}
                     </button>
                   ))}
                 </div>
-
-                <div className="flex bg-[#08090C] p-1 rounded-xl border border-[#232B38]">
-                  <button
-                    onClick={() => setCalViewMode('month')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                      calViewMode === 'month' ? 'bg-[#4E7D96] text-[#F5F2EB]' : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
-                    }`}
-                  >
-                    Mensile
-                  </button>
-                  <button
-                    onClick={() => setCalViewMode('year')}
-                    className={`px-3 py-1.5 rounded-lg text-xs font-bold transition ${
-                      calViewMode === 'year' ? 'bg-[#4E7D96] text-[#F5F2EB]' : 'text-[#9BA3B0] hover:text-[#F5F2EB]'
-                    }`}
-                  >
-                    Annuale
-                  </button>
-                </div>
               </div>
             </div>
 
-            {calViewMode === 'month' ? (
-              <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
-                <div className="lg:col-span-2 bg-[#13171F] border border-[#232B38] rounded-2xl p-4">
-                  <div className="flex items-center justify-between mb-4">
-                    <button
-                      onClick={() => {
-                        if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); }
-                        else setCalMonth(m => m - 1);
-                      }}
-                      className="p-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB]"
-                    >
-                      <ChevronLeft className="w-5 h-5" />
-                    </button>
-                    <h3 className="text-lg font-black uppercase tracking-wide text-[#C8A252]">
-                      {new Date(calYear, calMonth, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}
-                    </h3>
-                    <button
-                      onClick={() => {
-                        if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); }
-                        else setCalMonth(m => m + 1);
-                      }}
-                      className="p-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB]"
-                    >
-                      <ChevronRight className="w-5 h-5" />
-                    </button>
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-[#697485] mb-2">
-                    {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map(d => (
-                      <div key={d} className="py-1">{d}</div>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-7 gap-1.5">
-                    {(() => {
-                      const firstDay = new Date(calYear, calMonth, 1).getDay();
-                      const startOffset = firstDay === 0 ? 6 : firstDay - 1;
-                      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
-                      const cells = [];
-
-                      for (let i = 0; i < startOffset; i++) {
-                        cells.push(<div key={`empty_${i}`} className="h-20 md:h-24 rounded-xl bg-[#08090C]/40" />);
-                      }
-
-                      for (let d = 1; d <= daysInMonth; d++) {
-                        const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
-                        const ev = calendarEvents.find(x => x.date === dateStr);
-                        const isSelected = selectedDayStr === dateStr;
-                        const unavList = ev?.unavailable || [];
-
-                        cells.push(
-                          <button
-                            key={dateStr}
-                            onClick={() => {
-                              setSelectedDayStr(dateStr);
-                              setDayEventForm({
-                                type: ev?.type || 'P',
-                                title: ev?.title || '',
-                                notes: ev?.notes || '',
-                                notifyEnabled: Boolean(ev?.notifyEnabled)
-                              });
-                            }}
-                            className={`h-20 md:h-24 rounded-xl p-1.5 border text-left flex flex-col justify-between transition relative ${
-                              isSelected
-                                ? 'ring-2 ring-[#C8A252] border-[#C8A252] bg-[#1D2430]'
-                                : ev?.type === 'C'
-                                ? 'bg-[#3A1D24]/60 border-[#C94A4A]/60 hover:border-[#C94A4A]'
-                                : ev?.type === 'P'
-                                ? 'bg-[#1A2E3B]/70 border-[#4E7D96]/55 hover:border-[#4E7D96]'
-                                : unavList.length > 0
-                                ? 'bg-[#161B24] border-[#C8A252]/35'
-                                : 'bg-[#08090C]/75 border-[#1D2430] hover:border-[#2E3849]'
-                            }`}
-                          >
-                            <div className="flex items-center justify-between w-full">
-                              <span className={`text-xs font-black ${isSelected ? 'text-[#C8A252]' : 'text-[#D4D8DF]'}`}>
-                                {d}
-                              </span>
-                              <div className="flex items-center gap-1">
-                                {ev?.notifyEnabled && (
-                                  <BellRing className="w-3 h-3 text-[#C8A252] shrink-0" title="Notifica attiva" />
-                                )}
-                                {ev?.type === 'C' && (
-                                  <span className="px-1.5 py-0.2 rounded bg-[#C94A4A] text-[#F5F2EB] text-[10px] font-black">C</span>
-                                )}
-                                {ev?.type === 'P' && (
-                                  <span className="px-1.5 py-0.2 rounded bg-[#4E7D96] text-[#F5F2EB] text-[10px] font-black">P</span>
-                                )}
-                                {ev?.type === 'X' && unavList.length > 0 && (
-                                  <span className="px-1.5 py-0.2 rounded bg-[#C8A252] text-[#08090C] text-[10px] font-black">X</span>
-                                )}
-                              </div>
-                            </div>
-
-                            {ev?.title && ev.type !== 'X' && (
-                              <p className="text-[10px] font-bold text-[#F5F2EB] line-clamp-2 leading-tight">
-                                {ev.title}
-                              </p>
-                            )}
-
-                            {unavList.length > 0 && (
-                              <div className="flex items-center gap-0.5 flex-wrap">
-                                {unavList.map(mId => (
-                                  <span
-                                    key={mId}
-                                    title={`Non ci sono (X): ${mId}`}
-                                    className="w-2 h-2 rounded-full bg-[#C94A4A]"
-                                  />
-                                ))}
-                                <span className="text-[9px] text-[#E88D8D] font-bold ml-0.5">
-                                  X:{unavList.length}
-                                </span>
-                              </div>
-                            )}
-                          </button>
-                        );
-                      }
-                      return cells;
-                    })()}
-                  </div>
-
-                  <div className="mt-4 pt-3 border-t border-[#1D2430] flex flex-wrap items-center gap-4 text-xs text-[#9BA3B0]">
-                    <span className="flex items-center gap-1.5"><span className="px-1.5 py-0.5 rounded bg-[#C94A4A] text-[#F5F2EB] font-black text-[10px]">C</span> Concerto</span>
-                    <span className="flex items-center gap-1.5"><span className="px-1.5 py-0.5 rounded bg-[#4E7D96] text-[#F5F2EB] font-black text-[10px]">P</span> Prova Band</span>
-                    <span className="flex items-center gap-1.5"><span className="w-2.5 h-2.5 rounded-full bg-[#C94A4A] inline-block"></span> Non ci sono (X)</span>
-                    <span className="flex items-center gap-1.5 text-[#C8A252]"><BellRing className="w-3.5 h-3.5" /> Promemoria notifiche attivo</span>
-                  </div>
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-5">
+              <div className="lg:col-span-2 bg-[#13171F] border border-[#232B38] rounded-2xl p-4">
+                <div className="flex items-center justify-between mb-4">
+                  <button
+                    onClick={() => {
+                      if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); }
+                      else setCalMonth(m => m - 1);
+                    }}
+                    className="p-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB]"
+                  >
+                    <ChevronLeft className="w-5 h-5" />
+                  </button>
+                  <h3 className="text-lg font-black uppercase tracking-wide text-[#C8A252]">
+                    {new Date(calYear, calMonth, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}
+                  </h3>
+                  <button
+                    onClick={() => {
+                      if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); }
+                      else setCalMonth(m => m + 1);
+                    }}
+                    className="p-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB]"
+                  >
+                    <ChevronRight className="w-5 h-5" />
+                  </button>
                 </div>
 
-                <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-5 flex flex-col justify-between space-y-5">
-                  <div>
-                    <div className="flex items-start justify-between gap-2 border-b border-[#1D2430] pb-3">
-                      <div>
-                        <span className="text-xs font-bold text-[#9BA3B0] uppercase">Dettaglio Giorno</span>
-                        <h3 className="text-lg font-black text-[#C8A252]">
-                          {new Date(`${selectedDayStr}T12:00:00`).toLocaleDateString('it-IT', {
-                            weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-                          })}
-                        </h3>
-                      </div>
+                <div className="grid grid-cols-7 gap-1 text-center text-xs font-bold text-[#697485] mb-2">
+                  {['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'].map(d => (
+                    <div key={d} className="py-1">{d}</div>
+                  ))}
+                </div>
 
-                      {(() => {
-                        const ev = selectedDayEvents[0];
-                        const isBellOn = Boolean(ev?.notifyEnabled);
-                        return (
-                          <button
-                            type="button"
-                            onClick={() => handleToggleEventBell(selectedDayStr, ev)}
-                            title={isBellOn ? 'Disattiva notifica per questo evento' : 'Attiva notifica su app per questo evento'}
-                            className={`px-3 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 transition shrink-0 ${
-                              isBellOn
-                                ? 'bg-[#C8A252]/20 border-[#C8A252] text-[#DFBE75] shadow-md shadow-[#C8A252]/10'
-                                : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0] hover:text-[#F5F2EB] hover:border-[#C8A252]/50'
-                            }`}
-                          >
-                            {isBellOn ? (
-                              <>
-                                <BellRing className="w-4 h-4 text-[#C8A252] animate-bounce" />
-                                <span>Notifica ON</span>
-                              </>
-                            ) : (
-                              <>
-                                <BellOff className="w-4 h-4" />
-                                <span>Notifica OFF</span>
-                              </>
-                            )}
-                          </button>
-                        );
-                      })()}
-                    </div>
+                <div className="grid grid-cols-7 gap-1.5">
+                  {(() => {
+                    const firstDay = new Date(calYear, calMonth, 1).getDay();
+                    const startOffset = firstDay === 0 ? 6 : firstDay - 1;
+                    const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+                    const cells = [];
 
-                    {(() => {
-                      const ev = selectedDayEvents[0];
-                      const unav = ev?.unavailable || [];
-                      const amIUnavailable = unav.includes(activeMember);
-                      const presentMembers = BAND_MEMBERS.filter(m => !unav.includes(m.id));
+                    for (let i = 0; i < startOffset; i++) {
+                      cells.push(<div key={`empty_${i}`} className="h-20 md:h-24 rounded-xl bg-[#08090C]/40" />);
+                    }
 
-                      return (
-                        <div className="mt-4 space-y-4">
-                          <button
-                            onClick={() => toggleMyUnavailability(selectedDayStr)}
-                            className={`w-full py-3 px-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 border transition ${
-                              amIUnavailable
-                                ? 'bg-[#4E7D96]/25 border-[#4E7D96] text-[#9AD0EC] hover:bg-[#4E7D96]/35'
-                                : 'bg-[#C94A4A]/20 border-[#C94A4A] text-[#E88D8D] hover:bg-[#C94A4A]/30'
-                            }`}
-                          >
-                            {amIUnavailable ? (
-                              <>
-                                <CheckCircle2 className="w-5 h-5" /> Segnami PRESENTE ({activeMember})
-                              </>
-                            ) : (
-                              <>
-                                <X className="w-5 h-5" /> Segna &quot;NON CI SONO (X)&quot; ({activeMember})
-                              </>
-                            )}
-                          </button>
+                    for (let d = 1; d <= daysInMonth; d++) {
+                      const dateStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+                      const ev = calendarEvents.find(x => x.date === dateStr);
+                      const isSelected = selectedDayStr === dateStr;
+                      const unavList = ev?.unavailable || [];
 
-                          <div className="bg-[#08090C]/75 p-3.5 rounded-xl border border-[#1D2430] space-y-2.5">
-                            <div className="flex items-center justify-between text-xs">
-                              <span className="font-bold text-[#D4D8DF]">Disponibilità Band:</span>
-                              <span className={`font-black px-2 py-0.5 rounded ${
-                                presentMembers.length === 7
-                                  ? 'bg-[#4E7D96]/25 text-[#8EC0DB]'
-                                  : 'bg-[#C8A252]/20 text-[#DFBE75]'
-                              }`}>
-                                {presentMembers.length}/7 Presenti
-                              </span>
-                            </div>
-
-                            {unav.length > 0 && (
-                              <div className="text-xs text-[#E88D8D] flex items-start gap-1.5 bg-[#3A1D24]/50 p-2 rounded-lg border border-[#C94A4A]/40">
-                                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-[#C94A4A]" />
-                                <div>
-                                  <strong>Non ci sono (X):</strong> {unav.join(', ')}
-                                </div>
-                              </div>
-                            )}
-
-                            <div className="flex flex-wrap gap-1.5 pt-1">
-                              {BAND_MEMBERS.map(m => {
-                                const absent = unav.includes(m.id);
-                                return (
-                                  <span
-                                    key={m.id}
-                                    className={`px-2 py-1 rounded-lg text-xs font-bold border ${
-                                      absent
-                                        ? 'bg-[#3A1D24]/50 border-[#C94A4A]/40 text-[#E88D8D] line-through'
-                                        : 'bg-[#13171F] border-[#2A3444] text-[#8EC0DB]'
-                                    }`}
-                                  >
-                                    {m.name}
-                                  </span>
-                                );
-                              })}
+                      cells.push(
+                        <button
+                          key={dateStr}
+                          onClick={() => {
+                            setSelectedDayStr(dateStr);
+                            setDayEventForm({
+                              type: ev?.type || 'P',
+                              title: ev?.title || '',
+                              notes: ev?.notes || '',
+                              notifyEnabled: Boolean(ev?.notifyEnabled)
+                            });
+                          }}
+                          className={`h-20 md:h-24 rounded-xl p-1.5 border text-left flex flex-col justify-between transition relative ${
+                            isSelected
+                              ? 'ring-2 ring-[#C8A252] border-[#C8A252] bg-[#1D2430]'
+                              : ev?.type === 'C'
+                              ? 'bg-[#3A1D24]/60 border-[#C94A4A]/60'
+                              : ev?.type === 'P'
+                              ? 'bg-[#1A2E3B]/70 border-[#4E7D96]/55'
+                              : 'bg-[#08090C]/75 border-[#1D2430]'
+                          }`}
+                        >
+                          <div className="flex items-center justify-between w-full">
+                            <span className={`text-xs font-black ${isSelected ? 'text-[#C8A252]' : 'text-[#D4D8DF]'}`}>
+                              {d}
+                            </span>
+                            <div className="flex items-center gap-1">
+                              {ev?.notifyEnabled && <BellRing className="w-3 h-3 text-[#C8A252]" />}
+                              {ev?.type === 'C' && <span className="px-1.5 rounded bg-[#C94A4A] text-[#F5F2EB] text-[10px] font-black">C</span>}
+                              {ev?.type === 'P' && <span className="px-1.5 rounded bg-[#4E7D96] text-[#F5F2EB] text-[10px] font-black">P</span>}
                             </div>
                           </div>
-
-                          <form onSubmit={handleSaveDayEvent} className="space-y-3 pt-2 border-t border-[#1D2430]">
-                            <span className="text-xs font-black uppercase text-[#9BA3B0] block">
-                              Fissa Prova / Concerto in questa data:
-                            </span>
-                            <div className="grid grid-cols-3 gap-1.5">
-                              {[
-                                { val: 'P', label: 'Prova (P)', activeClass: 'bg-[#4E7D96] text-[#F5F2EB] border-[#8EC0DB]' },
-                                { val: 'C', label: 'Concerto (C)', activeClass: 'bg-[#C94A4A] text-[#F5F2EB] border-[#E88D8D]' },
-                                { val: 'X', label: 'Assenze (X)', activeClass: 'bg-[#C8A252] text-[#08090C] border-[#E6C77E]' },
-                              ].map(opt => (
-                                <button
-                                  type="button"
-                                  key={opt.val}
-                                  onClick={() => setDayEventForm(f => ({ ...f, type: opt.val }))}
-                                  className={`py-2 px-2 rounded-xl text-xs font-bold border transition ${
-                                    dayEventForm.type === opt.val
-                                      ? opt.activeClass
-                                      : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
-                                  }`}
-                                >
-                                  {opt.label}
-                                </button>
-                              ))}
-                            </div>
-
-                            <input
-                              type="text"
-                              placeholder="Titolo (es. Prova Time Twisters, Concerto...)"
-                              value={dayEventForm.title}
-                              onChange={(e) => setDayEventForm(f => ({ ...f, title: e.target.value }))}
-                              className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-xs text-[#F5F2EB] outline-none focus:border-[#C8A252]"
-                            />
-                            <input
-                              type="text"
-                              placeholder="Note..."
-                              value={dayEventForm.notes}
-                              onChange={(e) => setDayEventForm(f => ({ ...f, notes: e.target.value }))}
-                              className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-xs text-[#F5F2EB] outline-none focus:border-[#C8A252]"
-                            />
-
-                            <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
-                              <span className="text-xs font-bold text-[#D4D8DF] flex items-center gap-2">
-                                <BellRing className="w-4 h-4 text-[#C8A252]" />
-                                Invia notifica su app alla band
-                              </span>
-                              <input
-                                type="checkbox"
-                                checked={Boolean(dayEventForm.notifyEnabled)}
-                                onChange={(e) => setDayEventForm(f => ({ ...f, notifyEnabled: e.target.checked }))}
-                                className="accent-[#C8A252] w-4 h-4"
-                              />
-                            </label>
-
-                            <div className="flex items-center gap-2">
-                              <button
-                                type="submit"
-                                className="flex-1 py-2.5 rounded-xl bg-[#C8A252] hover:bg-[#D6B265] text-[#08090C] text-xs font-black"
-                              >
-                                Salva Evento
-                              </button>
-                              {ev && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleDeleteDayEvent(ev.id)}
-                                  className="p-2.5 rounded-xl bg-[#19202B] hover:bg-[#C94A4A]/20 text-[#9BA3B0] hover:text-[#C94A4A]"
-                                  title="Elimina evento"
-                                >
-                                  <Trash2 className="w-4 h-4" />
-                                </button>
-                              )}
-                            </div>
-                          </form>
-                        </div>
+                          {ev?.title && ev.type !== 'X' && (
+                            <p className="text-[10px] font-bold text-[#F5F2EB] line-clamp-2 leading-tight">{ev.title}</p>
+                          )}
+                          {unavList.length > 0 && (
+                            <span className="text-[9px] text-[#E88D8D] font-bold">X:{unavList.length}</span>
+                          )}
+                        </button>
                       );
-                    })()}
-                  </div>
+                    }
+                    return cells;
+                  })()}
                 </div>
               </div>
-            ) : (
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-                {Array.from({ length: 12 }).map((_, mIdx) => {
-                  const monthEvents = calendarEvents.filter(ev => {
-                    const d = new Date(`${ev.date}T12:00:00`);
-                    return d.getFullYear() === calYear && d.getMonth() === mIdx;
-                  });
-                  return (
-                    <div
-                      key={mIdx}
-                      className="bg-[#13171F] border border-[#232B38] hover:border-[#C8A252]/40 rounded-2xl p-4 transition"
-                    >
-                      <div
-                        onClick={() => { setCalMonth(mIdx); setCalViewMode('month'); }}
-                        className="flex items-center justify-between mb-2 cursor-pointer"
+
+              <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-5 space-y-4">
+                <div className="flex items-start justify-between gap-2 border-b border-[#1D2430] pb-3">
+                  <div>
+                    <span className="text-xs font-bold text-[#9BA3B0] uppercase">Dettaglio Giorno</span>
+                    <h3 className="text-lg font-black text-[#C8A252]">
+                      {new Date(`${selectedDayStr}T12:00:00`).toLocaleDateString('it-IT', {
+                        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                      })}
+                    </h3>
+                  </div>
+
+                  {(() => {
+                    const ev = selectedDayEvents[0];
+                    const isBellOn = Boolean(ev?.notifyEnabled);
+                    return (
+                      <button
+                        type="button"
+                        onClick={() => handleToggleEventBell(selectedDayStr, ev)}
+                        className={`px-3 py-2 rounded-xl border text-xs font-black flex items-center gap-1.5 transition shrink-0 ${
+                          isBellOn ? 'bg-[#C8A252]/20 border-[#C8A252] text-[#DFBE75]' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
+                        }`}
                       >
-                        <h4 className="font-black text-sm uppercase text-[#C8A252] hover:underline">
-                          {new Date(calYear, mIdx, 1).toLocaleDateString('it-IT', { month: 'long' })}
-                        </h4>
-                        <span className="text-xs text-[#697485] font-bold">{monthEvents.length} gg</span>
-                      </div>
-                      {monthEvents.length === 0 ? (
-                        <p className="text-xs text-[#697485] italic">Nessun evento segnato</p>
-                      ) : (
-                        <div className="space-y-1.5 max-h-44 overflow-y-auto pr-1">
-                          {monthEvents.sort((a, b) => a.date.localeCompare(b.date)).map(ev => (
-                            <div key={ev.id} className="text-xs flex items-center justify-between bg-[#08090C]/75 px-2 py-1.5 rounded-lg gap-1.5">
-                              <span
-                                onClick={() => {
-                                  setCalMonth(mIdx);
-                                  setSelectedDayStr(ev.date);
-                                  setCalViewMode('month');
-                                }}
-                                className="truncate font-semibold text-[#D4D8DF] cursor-pointer hover:text-[#F5F2EB] flex-1"
-                              >
-                                {new Date(`${ev.date}T12:00:00`).getDate()}/{mIdx + 1} - {ev.type === 'X' ? `X (${ev.unavailable?.length || 0})` : ev.title}
-                              </span>
-                              <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => handleToggleEventBell(ev.date, ev)}
-                                  title={ev.notifyEnabled ? 'Notifica attiva (clicca per disattivare)' : 'Attiva notifica su app'}
-                                  className={`p-1 rounded transition ${
-                                    ev.notifyEnabled ? 'text-[#C8A252] bg-[#C8A252]/15' : 'text-[#697485] hover:text-[#D4D8DF]'
-                                  }`}
-                                >
-                                  {ev.notifyEnabled ? <BellRing className="w-3.5 h-3.5" /> : <Bell className="w-3.5 h-3.5" />}
-                                </button>
-                                <span className={`px-1.5 rounded text-[10px] font-black ${
-                                  ev.type === 'C' ? 'bg-[#C94A4A] text-[#F5F2EB]' : ev.type === 'P' ? 'bg-[#4E7D96] text-[#F5F2EB]' : 'bg-[#C8A252] text-[#08090C]'
-                                }`}>
-                                  {ev.type}
-                                </span>
-                              </div>
-                            </div>
+                        {isBellOn ? <BellRing className="w-4 h-4 text-[#C8A252]" /> : <BellOff className="w-4 h-4" />}
+                        <span>{isBellOn ? 'ON' : 'OFF'}</span>
+                      </button>
+                    );
+                  })()}
+                </div>
+
+                {(() => {
+                  const ev = selectedDayEvents[0];
+                  const unav = ev?.unavailable || [];
+                  const amIUnavailable = unav.includes(activeMember);
+
+                  return (
+                    <div className="space-y-4">
+                      <button
+                        onClick={() => toggleMyUnavailability(selectedDayStr)}
+                        className={`w-full py-3 px-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 border transition ${
+                          amIUnavailable
+                            ? 'bg-[#4E7D96]/25 border-[#4E7D96] text-[#9AD0EC]'
+                            : 'bg-[#C94A4A]/20 border-[#C94A4A] text-[#E88D8D]'
+                        }`}
+                      >
+                        {amIUnavailable ? `Segnami PRESENTE (${activeMember})` : `Segna "NON CI SONO (X)" (${activeMember})`}
+                      </button>
+
+                      <form onSubmit={handleSaveDayEvent} className="space-y-3 pt-2 border-t border-[#1D2430]">
+                        <div className="grid grid-cols-3 gap-1.5">
+                          {[
+                            { val: 'P', label: 'Prova (P)', activeClass: 'bg-[#4E7D96] text-[#F5F2EB]' },
+                            { val: 'C', label: 'Concerto (C)', activeClass: 'bg-[#C94A4A] text-[#F5F2EB]' },
+                            { val: 'X', label: 'Assenze (X)', activeClass: 'bg-[#C8A252] text-[#08090C]' },
+                          ].map(opt => (
+                            <button
+                              type="button"
+                              key={opt.val}
+                              onClick={() => setDayEventForm(f => ({ ...f, type: opt.val }))}
+                              className={`py-2 px-2 rounded-xl text-xs font-bold border transition ${
+                                dayEventForm.type === opt.val ? opt.activeClass : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
                           ))}
                         </div>
-                      )}
+                        <input
+                          type="text"
+                          placeholder="Titolo evento..."
+                          value={dayEventForm.title}
+                          onChange={(e) => setDayEventForm(f => ({ ...f, title: e.target.value }))}
+                          className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-xs text-[#F5F2EB] outline-none"
+                        />
+                        <div className="flex items-center gap-2">
+                          <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black">
+                            Salva Evento
+                          </button>
+                          {ev && (
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteDayEvent(ev.id)}
+                              className="p-2.5 rounded-xl bg-[#19202B] text-[#9BA3B0] hover:text-[#C94A4A]"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          )}
+                        </div>
+                      </form>
                     </div>
                   );
-                })}
+                })()}
               </div>
-            )}
+            </div>
           </div>
         )}
 
+        {/* TAB 6: CASSA COMUNE */}
         {activeTab === 'cassa' && (
           <div className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
               <div className="bg-gradient-to-br from-[#13171F] to-[#08090C] border border-[#C8A252]/45 rounded-2xl p-5 shadow-lg">
-                <span className="text-xs font-bold uppercase tracking-wider text-[#9BA3B0]">
-                  Saldo Cassa Comune
-                </span>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#9BA3B0]">Saldo Cassa Comune</span>
                 <div className="text-3xl md:text-4xl font-black text-[#C8A252] mt-1">
                   € {financeStats.balance.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
                 </div>
-                <p className="text-xs text-[#9BA3B0] mt-2">
-                  Saldo 2025: <strong className="text-[#F5F2EB]">€ {(financeStats.in2025 - financeStats.out2025).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</strong> • Saldo 2026: <strong className="text-[#F5F2EB]">€ {(financeStats.in2026 - financeStats.out2026).toLocaleString('it-IT', { minimumFractionDigits: 2 })}</strong>
-                </p>
               </div>
-
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#9BA3B0]">Totale Entrate</span>
-                  <ArrowUpRight className="w-5 h-5 text-[#4E7D96]" />
-                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#9BA3B0]">Totale Entrate</span>
                 <div className="text-2xl md:text-3xl font-black text-[#8EC0DB] mt-1">
                   + € {financeStats.totalIn.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
                 </div>
-                <p className="text-xs text-[#9BA3B0] mt-2">
-                  2025: € {financeStats.in2025.toLocaleString('it-IT', { minimumFractionDigits: 2 })} • 2026: € {financeStats.in2026.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
-                </p>
               </div>
-
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-5">
-                <div className="flex items-center justify-between">
-                  <span className="text-xs font-bold uppercase tracking-wider text-[#9BA3B0]">Totale Uscite</span>
-                  <ArrowDownRight className="w-5 h-5 text-[#C94A4A]" />
-                </div>
+                <span className="text-xs font-bold uppercase tracking-wider text-[#9BA3B0]">Totale Uscite</span>
                 <div className="text-2xl md:text-3xl font-black text-[#E88D8D] mt-1">
                   - € {financeStats.totalOut.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
                 </div>
-                <p className="text-xs text-[#9BA3B0] mt-2">
-                  2025: € {financeStats.out2025.toLocaleString('it-IT', { minimumFractionDigits: 2 })} • 2026: € {financeStats.out2026.toLocaleString('it-IT', { minimumFractionDigits: 2 })}
-                </p>
               </div>
             </div>
 
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
               <div className="flex items-center gap-2 flex-wrap">
-                <span className="text-xs font-bold text-[#9BA3B0]">Anno:</span>
                 {['ALL', '2025', '2026'].map(yr => (
                   <button
                     key={yr}
                     onClick={() => setFinanceYearFilter(yr)}
                     className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                      financeYearFilter === yr
-                        ? 'bg-[#C94A4A] border-[#D85B5B] text-[#F5F2EB]'
-                        : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0] hover:text-[#F5F2EB]'
+                      financeYearFilter === yr ? 'bg-[#C94A4A] text-[#F5F2EB]' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
                     }`}
                   >
-                    {yr === 'ALL' ? `Tutti (${finances.length} movimenti)` : yr}
+                    {yr === 'ALL' ? `Tutti (${finances.length})` : yr}
                   </button>
                 ))}
               </div>
-
-              <div className="flex items-center gap-3">
-                <span className="hidden lg:inline-flex items-center gap-1.5 text-xs text-[#C8A252] font-semibold">
-                  <BellRing className="w-3.5 h-3.5" /> Notifica push automatica a tutti
-                </span>
-                <button
-                  onClick={() => setIsFinanceModalOpen(true)}
-                  className="px-4 py-2.5 rounded-xl bg-[#4E7D96] hover:bg-[#5E92AE] text-[#F5F2EB] text-sm font-bold flex items-center gap-2 shadow-lg"
-                >
-                  <Plus className="w-4 h-4" /> Nuovo Movimento
-                </button>
-              </div>
+              <button
+                onClick={() => setIsFinanceModalOpen(true)}
+                className="px-4 py-2.5 rounded-xl bg-[#4E7D96] hover:bg-[#5E92AE] text-[#F5F2EB] text-sm font-bold flex items-center gap-2 shadow-lg"
+              >
+                <Plus className="w-4 h-4" /> Nuovo Movimento
+              </button>
             </div>
 
             <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden">
@@ -3669,8 +2989,6 @@ const handleDeleteProposal = async (prop) => {
                       <th className="py-3.5 px-4">#</th>
                       <th className="py-3.5 px-4">Data</th>
                       <th className="py-3.5 px-4">Descrizione</th>
-                      <th className="py-3.5 px-4 hidden sm:table-cell">Tipo</th>
-                      <th className="py-3.5 px-4 hidden md:table-cell">Note</th>
                       <th className="py-3.5 px-4 text-right">Importo</th>
                       <th className="py-3.5 px-4 text-right">Azioni</th>
                     </tr>
@@ -3678,33 +2996,12 @@ const handleDeleteProposal = async (prop) => {
                   <tbody className="divide-y divide-[#1D2430] text-sm">
                     {financeStats.filtered.map((item, idx) => (
                       <tr key={item.id} className="hover:bg-[#19202B] transition">
-                        <td className="py-3.5 px-4 text-xs font-bold text-[#697485]">
-                          {idx + 1}
-                        </td>
-                        <td className="py-3.5 px-4 text-xs font-semibold text-[#9BA3B0] whitespace-nowrap">
+                        <td className="py-3.5 px-4 text-xs font-bold text-[#697485]">{idx + 1}</td>
+                        <td className="py-3.5 px-4 text-xs font-semibold text-[#9BA3B0]">
                           {new Date(`${item.date}T12:00:00`).toLocaleDateString('it-IT', { day: '2-digit', month: '2-digit', year: '2-digit' })}
                         </td>
-                        <td className="py-3.5 px-4 font-bold text-[#F5F2EB]">
-                          {item.description}
-                          {item.notes && (
-                            <span className="block md:hidden text-xs font-normal text-[#C8A252] mt-0.5">
-                              {item.notes}
-                            </span>
-                          )}
-                        </td>
-                        <td className="py-3.5 px-4 hidden sm:table-cell">
-                          <span className={`px-2.5 py-1 rounded-lg text-xs font-bold ${
-                            item.type === 'in'
-                              ? 'bg-[#4E7D96]/20 text-[#8EC0DB] border border-[#4E7D96]/40'
-                              : 'bg-[#C94A4A]/20 text-[#E88D8D] border border-[#C94A4A]/40'
-                          }`}>
-                            {item.type === 'in' ? 'Entrata' : 'Uscita'}
-                          </span>
-                        </td>
-                        <td className="py-3.5 px-4 text-xs text-[#DFBE75] hidden md:table-cell">
-                          {item.notes || '-'}
-                        </td>
-                        <td className={`py-3.5 px-4 text-right font-black whitespace-nowrap ${
+                        <td className="py-3.5 px-4 font-bold text-[#F5F2EB]">{item.description}</td>
+                        <td className={`py-3.5 px-4 text-right font-black ${
                           item.type === 'in' ? 'text-[#8EC0DB]' : 'text-[#E88D8D]'
                         }`}>
                           {item.type === 'in' ? '+' : '-'} € {Number(item.amount).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
@@ -3712,8 +3009,7 @@ const handleDeleteProposal = async (prop) => {
                         <td className="py-3.5 px-4 text-right">
                           <button
                             onClick={() => handleDeleteFinance(item.id)}
-                            className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A] hover:bg-[#19202B]"
-                            title="Elimina movimento"
+                            className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A]"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -3728,742 +3024,43 @@ const handleDeleteProposal = async (prop) => {
         )}
       </main>
 
-      {/* MODALS & NOTIFICATION DRAWER */}
-      {isNotifPanelOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex justify-end">
-          <div className="bg-[#13171F] border-l border-[#232B38] w-full max-w-md h-full flex flex-col shadow-2xl">
-            <div className="p-4 border-b border-[#232B38] flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <BellRing className="w-5 h-5 text-[#C8A252]" />
-                <h3 className="text-base font-black text-[#F5F2EB]">Notifiche Time Twisters</h3>
-              </div>
-              <div className="flex items-center gap-2">
-                {unreadNotifsCount > 0 && (
-                  <button
-                    onClick={markAllNotificationsRead}
-                    className="text-xs font-bold text-[#C8A252] hover:underline flex items-center gap-1"
-                  >
-                    <Check className="w-3.5 h-3.5" /> Segna lette
-                  </button>
-                )}
-                <button
-                  onClick={() => setIsNotifPanelOpen(false)}
-                  className="p-1.5 rounded-lg text-[#9BA3B0] hover:text-[#F5F2EB] hover:bg-[#19202B]"
-                >
-                  <X className="w-5 h-5" />
-                </button>
-              </div>
-            </div>
+      {/* ===================================================================== */}
+      {/* MODALS & DRAWERS                                                      */}
+      {/* ===================================================================== */}
 
-            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
-              {notifications.length === 0 ? (
-                <div className="text-center text-sm text-[#697485] py-10">
-                  Nessuna notifica presente.
-                </div>
-              ) : (
-                notifications.map(notif => {
-                  const isRead = (notif.readBy || []).includes(activeMember);
-                  return (
-                    <div
-                      key={notif.id}
-                      onClick={() => {
-                        markNotificationAsRead(notif);
-                        if (notif.targetTab) {
-                          setActiveTab(notif.targetTab);
-                          setIsNotifPanelOpen(false);
-                        }
-                      }}
-                      className={`p-3.5 rounded-2xl border cursor-pointer transition ${
-                        isRead
-                          ? 'bg-[#08090C]/70 border-[#1D2430] opacity-80'
-                          : 'bg-[#19202B] border-[#C8A252]/55 shadow-md'
-                      }`}
-                    >
-                      <div className="flex items-start justify-between gap-2">
-                        <span className="text-xs font-black text-[#F5F2EB]">{notif.title}</span>
-                        {!isRead && (
-                          <span className="w-2.5 h-2.5 rounded-full bg-[#C94A4A] shrink-0 mt-1" />
-                        )}
-                      </div>
-                      <p className="text-xs text-[#D4D8DF] mt-1 leading-relaxed">{notif.message}</p>
-                      <div className="mt-2 flex items-center justify-between text-[10px] text-[#697485]">
-                        <span>Da: {notif.author}</span>
-                        <span>
-                          {notif.createdAt
-                            ? new Date(notif.createdAt).toLocaleString('it-IT', {
-                                day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
-                              })
-                            : ''}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
+      {/* Schermata "Chi sei?" al primo avvio */}
+      {showWelcomePicker && (
+        <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+          <div className="bg-[#13171F] border border-[#C8A252]/60 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center space-y-5">
+            <div className="flex justify-center">
+              <TimeTwistersEmblem className="w-24 h-24" />
             </div>
-          </div>
-        </div>
-      )}
-
-      {selectedPropModal && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
-              <div>
-                <h3 className="text-lg font-black text-white">{selectedPropModal.title}</h3>
-                <p className="text-xs text-zinc-400">
-                  {selectedPropModal.artist || 'Artista non specificato'} • Proposta da {selectedPropModal.proposedBy}
-                </p>
-              </div>
-              <button onClick={() => setSelectedPropModal(null)} className="text-zinc-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <div className="space-y-2">
-              <span className="text-xs font-bold text-zinc-400 block">Vota come {activeMember}:</span>
-              <div className="flex items-center gap-2">
-                {['yes', 'maybe', 'no'].map(val => {
-                  const active = (selectedPropModal.votes || {})[activeMember] === val;
-                  return (
-                    <button
-                      key={val}
-                      onClick={() => handleVoteProposal(selectedPropModal, val)}
-                      className={`flex-1 py-2 rounded-xl text-xs font-black border transition ${
-                        active
-                          ? val === 'yes' ? 'bg-emerald-600 border-emerald-400 text-white'
-                            : val === 'maybe' ? 'bg-amber-600 border-amber-400 text-white'
-                            : 'bg-red-600 border-red-400 text-white'
-                          : 'bg-zinc-950 border-zinc-800 text-zinc-300'
-                      }`}
-                    >
-                      {val === 'yes' ? '👍 Sì' : val === 'maybe' ? '🤔 Forse' : '👎 No'}
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-
-            <div className="flex flex-wrap gap-1.5 pt-2">
-              {BAND_MEMBERS.map(m => {
-                const v = (selectedPropModal.votes || {})[m.id];
-                return (
-                  <span key={m.id} className="px-2 py-1 rounded-lg text-xs bg-zinc-950 border border-zinc-800 text-zinc-300">
-                    {m.name}: {v === 'yes' ? '👍' : v === 'maybe' ? '🤔' : v === 'no' ? '👎' : '-'}
-                  </span>
-                );
-              })}
-            </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
-              {selectedPropModal.status !== 'Promossa a Repertorio' && (
-                <button
-                  onClick={() => handlePromoteProposal(selectedPropModal)}
-                  className="px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 text-white text-xs font-black"
-                >
-                  Promuovi in Repertorio
-                </button>
-              )}
-              <button
-                onClick={() => setSelectedPropModal(null)}
-                className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold"
-              >
-                Chiudi
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {selectedConcertDetail && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
-            <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
-              <div>
-                <span className="text-xs font-black text-amber-400">
-                  {new Date(`${selectedConcertDetail.date}T12:00:00`).toLocaleDateString('it-IT', {
-                    day: '2-digit', month: 'long', year: 'numeric'
-                  })}
-                </span>
-                <h3 className="text-lg font-black text-white mt-0.5">{selectedConcertDetail.venue}</h3>
-              </div>
-              <button onClick={() => setSelectedConcertDetail(null)} className="text-zinc-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            {selectedConcertDetail.notes && (
-              <p className="text-xs text-zinc-300 bg-zinc-950 p-3 rounded-xl border border-zinc-800">
-                {selectedConcertDetail.notes}
+            <div>
+              <h3 className="text-xl font-black text-[#F5F2EB]">Benvenuto nei Time Twisters!</h3>
+              <p className="text-xs text-[#9BA3B0] mt-1">
+                Tocca il tuo nome una sola volta: il telefono lo ricorderà automaticamente.
               </p>
-            )}
-
-            <div>
-              <span className="text-xs font-bold text-zinc-400 block mb-2">
-                Formazione Presente ({selectedConcertDetail.lineup?.length || 0}):
-              </span>
-              <div className="flex flex-wrap gap-1.5">
-                {(selectedConcertDetail.lineup || []).map(memberId => (
-                  <span key={memberId} className="inline-flex items-center gap-1.5 bg-zinc-950 border border-zinc-800 px-2.5 py-1 rounded-lg text-xs text-zinc-200">
-                    <MemberAvatar memberId={memberId} size="sm" />
-                    <span>{memberId}</span>
-                  </span>
-                ))}
-              </div>
             </div>
-
-            <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
-              <button
-                onClick={() => setSelectedConcertDetail(null)}
-                className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold"
-              >
-                Chiudi
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isResetConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-amber-500/50 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center gap-3 text-amber-400 mb-3">
-              <AlertTriangle className="w-6 h-6 shrink-0" />
-              <h3 className="text-lg font-black text-white">Ripristina dati da Excel?</h3>
-            </div>
-            <p className="text-sm text-zinc-300 leading-relaxed">
-              Questa azione sovrascriverà i dati attuali nel database condiviso riportando tutte le tabelle (30 brani, 13 proposte, 18 concerti, scalette storiche + The Stellar, calendario 2026/27 e cassa comune) esattamente ai valori originali del file <strong>TimeTwisters Scaletta.xlsx</strong>.
-            </p>
-            <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-zinc-800">
-              <button
-                type="button"
-                disabled={isSeeding}
-                onClick={() => setIsResetConfirmOpen(false)}
-                className="px-4 py-2 rounded-xl bg-zinc-800 hover:bg-zinc-700 text-zinc-300 text-sm font-bold"
-              >
-                Annulla
-              </button>
-              <button
-                type="button"
-                disabled={isSeeding}
-                onClick={() => seedInitialData(true)}
-                className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-black flex items-center gap-2"
-              >
-                <RefreshCw className={`w-4 h-4 ${isSeeding ? 'animate-spin' : ''}`} />
-                {isSeeding ? 'Ripristino in corso...' : 'Sì, ripristina Excel'}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {isSongModalOpen && editingSong && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
-              <h3 className="text-lg font-black text-white">
-                {editingSong.id ? 'Modifica Brano' : 'Aggiungi Nuovo Brano'}
-              </h3>
-              <button onClick={() => setIsSongModalOpen(false)} className="text-zinc-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSaveSong} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Titolo Canzone *</label>
-                  <input
-                    required
-                    type="text"
-                    value={editingSong.title}
-                    onChange={e => setEditingSong({ ...editingSong, title: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-red-500"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Artista / Versione *</label>
-                  <input
-                    required
-                    type="text"
-                    value={editingSong.artist}
-                    onChange={e => setEditingSong({ ...editingSong, artist: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-red-500"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Tipo</label>
-                  <select
-                    value={editingSong.type}
-                    onChange={e => setEditingSong({ ...editingSong, type: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  >
-                    <option value="V">V (Veloce)</option>
-                    <option value="M">M (Medio)</option>
-                    <option value="L">L (Lento)</option>
-                    <option value="">Nessuno</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">BPM</label>
-                  <input
-                    type="number"
-                    placeholder="es. 120"
-                    value={editingSong.bpm}
-                    onChange={e => setEditingSong({ ...editingSong, bpm: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Tonalità</label>
-                  <input
-                    type="text"
-                    placeholder="es. MIb"
-                    value={editingSong.key}
-                    onChange={e => setEditingSong({ ...editingSong, key: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Accordi Eseguiti</label>
-                  <input
-                    type="text"
-                    placeholder="es. MI"
-                    value={editingSong.chords}
-                    onChange={e => setEditingSong({ ...editingSong, chords: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex flex-wrap gap-3 bg-zinc-950 p-3 rounded-xl border border-zinc-800">
-                <label className="flex items-center gap-2 text-xs font-bold text-emerald-400 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={editingSong.bass2}
-                    onChange={e => setEditingSong({ ...editingSong, bass2: e.target.checked })}
-                    className="rounded accent-emerald-500"
-                  />
-                  Basso 2 (Piranha)
-                </label>
-                <label className="flex items-center gap-2 text-xs font-bold text-amber-400 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={editingSong.acoustic}
-                    onChange={e => setEditingSong({ ...editingSong, acoustic: e.target.checked })}
-                    className="rounded accent-amber-500"
-                  />
-                  Acustica Frise (Tiziano)
-                </label>
-                <label className="flex items-center gap-2 text-xs font-bold text-pink-400 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={editingSong.totta}
-                    onChange={e => setEditingSong({ ...editingSong, totta: e.target.checked })}
-                    className="rounded accent-pink-500"
-                  />
-                  Voce Solista Totta (Carlotta)
-                </label>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Effetti Voce</label>
-                  <input
-                    type="text"
-                    placeholder="es. Echo, Megaphone, Chatedral"
-                    value={editingSong.vocalFx}
-                    onChange={e => setEditingSong({ ...editingSong, vocalFx: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Note</label>
-                  <input
-                    type="text"
-                    placeholder="es. Inizio Totta, Strofe alternate con Pippo..."
-                    value={editingSong.notes}
-                    onChange={e => setEditingSong({ ...editingSong, notes: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+            <div className="grid grid-cols-2 gap-2.5">
+              {BAND_MEMBERS.map(m => (
                 <button
-                  type="button"
-                  onClick={() => setIsSongModalOpen(false)}
-                  className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold"
+                  key={m.id}
+                  onClick={() => handleSelectMember(m.id)}
+                  className="p-3 rounded-2xl bg-[#08090C] hover:bg-[#1C222E] border border-[#232B38] hover:border-[#C8A252] flex items-center gap-2.5 transition text-left"
                 >
-                  Annulla
+                  <MemberAvatar memberId={m.id} size="md" />
+                  <div>
+                    <div className="text-sm font-black text-[#F5F2EB]">{m.name}</div>
+                    <div className="text-[10px] text-[#9BA3B0]">{m.shortRole}</div>
+                  </div>
                 </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-black"
-                >
-                  Salva Brano
-                </button>
-              </div>
-            </form>
+              ))}
+            </div>
           </div>
         </div>
       )}
 
-      {isPropModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
-              <h3 className="text-lg font-black text-white">Nuova Proposta ({activeMember})</h3>
-              <button onClick={() => setIsPropModalOpen(false)} className="text-zinc-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddProposal} className="space-y-4">
-              <div>
-                <label className="text-xs font-bold text-zinc-400 block mb-1">Titolo Brano *</label>
-                <input
-                  required
-                  type="text"
-                  value={newProp.title}
-                  onChange={e => setNewProp({ ...newProp, title: e.target.value })}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-amber-500"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Artista</label>
-                  <input
-                    type="text"
-                    value={newProp.artist}
-                    onChange={e => setNewProp({ ...newProp, artist: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Tonalità indicativa</label>
-                  <input
-                    type="text"
-                    placeholder="es. MI-"
-                    value={newProp.key}
-                    onChange={e => setNewProp({ ...newProp, key: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-              </div>
-              <div>
-                <label className="text-xs font-bold text-zinc-400 block mb-1">Link YouTube / Spotify (opzionale)</label>
-                <input
-                  type="url"
-                  placeholder="https://..."
-                  value={newProp.link}
-                  onChange={e => setNewProp({ ...newProp, link: e.target.value })}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                />
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
-                <button type="button" onClick={() => setIsPropModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold">
-                  Annulla
-                </button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-amber-600 hover:bg-amber-500 text-white text-sm font-black">
-                  Inserisci Proposta
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {isNewSetlistModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
-              <h3 className="text-lg font-black text-white">Crea Nuova Scaletta</h3>
-              <button onClick={() => setIsNewSetlistModalOpen(false)} className="text-zinc-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleCreateSetlist} className="space-y-4">
-              <div>
-                <label className="text-xs font-bold text-zinc-400 block mb-1">Nome Scaletta *</label>
-                <input
-                  required
-                  type="text"
-                  placeholder="es. Scaletta_2027"
-                  value={newSetlistForm.name}
-                  onChange={e => setNewSetlistForm({ ...newSetlistForm, name: e.target.value })}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-red-500"
-                />
-              </div>
-              <div>
-                <label className="text-xs font-bold text-zinc-400 block mb-1">Collega a Concerto (opzionale)</label>
-                <select
-                  value={newSetlistForm.concertId}
-                  onChange={e => setNewSetlistForm({ ...newSetlistForm, concertId: e.target.value })}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                >
-                  <option value="">Nessun concerto collegato</option>
-                  {concerts.map(c => (
-                    <option key={c.id} value={c.id}>{c.date} - {c.venue}</option>
-                  ))}
-                </select>
-              </div>
-              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
-                <button type="button" onClick={() => setIsNewSetlistModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold">
-                  Annulla
-                </button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-black">
-                  Crea Scaletta
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {isConcertModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
-            <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
-              <h3 className="text-lg font-black text-white">Aggiungi Nuovo Concerto</h3>
-              <button onClick={() => setIsConcertModalOpen(false)} className="text-zinc-400 hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddConcert} className="space-y-4">
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Data Concerto *</label>
-                  <input
-                    required
-                    type="date"
-                    value={newConcert.date}
-                    onChange={e => setNewConcert({ ...newConcert, date: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Stato</label>
-                  <select
-                    value={newConcert.status}
-                    onChange={e => setNewConcert({ ...newConcert, status: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  >
-                    <option value="Prossimo">Prossimo</option>
-                    <option value="Completato">Completato</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="sm:col-span-2">
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Locale / Evento *</label>
-                  <input
-                    required
-                    type="text"
-                    placeholder="es. The Stellar (FI)"
-                    value={newConcert.venue}
-                    onChange={e => setNewConcert({ ...newConcert, venue: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-zinc-400 block mb-1">Cachet (€)</label>
-                  <input
-                    type="number"
-                    value={newConcert.cachet}
-                    onChange={e => setNewConcert({ ...newConcert, cachet: e.target.value })}
-                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-zinc-400 block mb-1.5">Formazione Presente:</label>
-                <div className="flex flex-wrap gap-2">
-                  {BAND_MEMBERS.map(m => {
-                    const checked = newConcert.lineup.includes(m.id);
-                    return (
-                      <button
-                        type="button"
-                        key={m.id}
-                        onClick={() => {
-                          const next = checked
-                            ? newConcert.lineup.filter(x => x !== m.id)
-                            : [...newConcert.lineup, m.id];
-                          setNewConcert({ ...newConcert, lineup: next });
-                        }}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-bold border transition ${
-                          checked
-                            ? `${m.color} text-white border-white/40`
-                            : 'bg-zinc-950 border-zinc-800 text-zinc-500'
-                        }`}
-                      >
-                        {m.name}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-zinc-400 block mb-1">Note</label>
-                <input
-                  type="text"
-                  placeholder="Scaletta, orari..."
-                  value={newConcert.notes}
-                  onChange={e => setNewConcert({ ...newConcert, notes: e.target.value })}
-                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
-                />
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
-                <button type="button" onClick={() => setIsConcertModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold">
-                  Annulla
-                </button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 hover:bg-red-500 text-white text-sm font-black">
-                  Salva Concerto
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {isFinanceModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3 mb-4">
-              <h3 className="text-lg font-black text-[#F5F2EB]">Nuovo Movimento Cassa</h3>
-              <button onClick={() => setIsFinanceModalOpen(false)} className="text-[#9BA3B0] hover:text-[#F5F2EB]">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
-            <form onSubmit={handleAddFinance} className="space-y-4">
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => setNewFinance({ ...newFinance, type: 'in', category: 'Cachet Live' })}
-                  className={`py-2.5 rounded-xl text-xs font-black border ${
-                    newFinance.type === 'in'
-                      ? 'bg-[#4E7D96] border-[#8EC0DB] text-[#F5F2EB]'
-                      : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
-                  }`}
-                >
-                  + ENTRATA
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setNewFinance({ ...newFinance, type: 'out', category: 'Noleggio' })}
-                  className={`py-2.5 rounded-xl text-xs font-black border ${
-                    newFinance.type === 'out'
-                      ? 'bg-[#C94A4A] border-[#E88D8D] text-[#F5F2EB]'
-                      : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
-                  }`}
-                >
-                  - USCITA
-                </button>
-              </div>
-
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label className="text-xs font-bold text-[#9BA3B0] block mb-1">Data *</label>
-                  <input
-                    required
-                    type="date"
-                    value={newFinance.date}
-                    onChange={e => setNewFinance({ ...newFinance, date: e.target.value })}
-                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-[#F5F2EB] outline-none"
-                  />
-                </div>
-                <div>
-                  <label className="text-xs font-bold text-[#9BA3B0] block mb-1">Importo (€) *</label>
-                  <input
-                    required
-                    type="number"
-                    step="0.01"
-                    placeholder="es. 200"
-                    value={newFinance.amount}
-                    onChange={e => setNewFinance({ ...newFinance, amount: e.target.value })}
-                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-[#F5F2EB] outline-none"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-[#9BA3B0] block mb-1">Descrizione *</label>
-                <input
-                  required
-                  type="text"
-                  placeholder="es. The Stellar 19/12/26 / Noleggio..."
-                  value={newFinance.description}
-                  onChange={e => setNewFinance({ ...newFinance, description: e.target.value })}
-                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-[#F5F2EB] outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="text-xs font-bold text-[#9BA3B0] block mb-1">Note (es. bonifici interni)</label>
-                <input
-                  type="text"
-                  value={newFinance.notes}
-                  onChange={e => setNewFinance({ ...newFinance, notes: e.target.value })}
-                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-[#F5F2EB] outline-none"
-                />
-              </div>
-
-              <div className="p-2.5 rounded-xl bg-[#C8A252]/10 border border-[#C8A252]/35 text-xs text-[#DFBE75] flex items-center gap-2">
-                <BellRing className="w-4 h-4 shrink-0 text-[#C8A252]" />
-                <span>Verrà inviata subito una notifica a tutti i 7 componenti.</span>
-              </div>
-
-              <div className="flex justify-end gap-2 pt-3 border-t border-[#1D2430]">
-                <button type="button" onClick={() => setIsFinanceModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#19202B] text-[#9BA3B0] text-sm font-bold">
-                  Annulla
-                </button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-[#4E7D96] hover:bg-[#5E92AE] text-[#F5F2EB] text-sm font-black">
-                  Registra Movimento
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-	  {/* Schermata "Chi sei?" al primo avvio (se non ha usato il link ?chi=Nome) */}
-{showWelcomePicker && (
-  <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
-    <div className="bg-[#13171F] border border-[#C8A252]/60 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center space-y-5">
-      <div className="flex justify-center">
-        <TimeTwistersEmblem className="w-24 h-24" />
-      </div>
-      <div>
-        <h3 className="text-xl font-black text-[#F5F2EB]">Benvenuto nei Time Twisters!</h3>
-        <p className="text-xs text-[#9BA3B0] mt-1">
-          Tocca il tuo nome una sola volta: il telefono lo ricorderà automaticamente.
-        </p>
-      </div>
-      <div className="grid grid-cols-2 gap-2.5">
-        {BAND_MEMBERS.map(m => (
-          <button
-            key={m.id}
-            onClick={() => handleSelectMember(m.id)}
-            className="p-3 rounded-2xl bg-[#08090C] hover:bg-[#1C222E] border border-[#232B38] hover:border-[#C8A252] flex items-center gap-2.5 transition text-left"
-          >
-            <MemberAvatar memberId={m.id} size="md" />
-            <div>
-              <div className="text-sm font-black text-[#F5F2EB]">{m.name}</div>
-              <div className="text-[10px] text-[#9BA3B0]">{m.shortRole}</div>
-            </div>
-          </button>
-        ))}
-      </div>
-    </div>
-  </div>
-)}
-	
-	{/* Modal Configurazione Stampa Dinamica A4 */}
+      {/* Modal Configurazione Stampa Dinamica A4 */}
       {isPrintModalOpen && activeSetlist && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
@@ -4481,7 +3078,6 @@ const handleDeleteProposal = async (prop) => {
               </button>
             </div>
 
-            {/* Preset rapidi */}
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#9BA3B0] block mb-2">
                 Preset rapidi per componente:
@@ -4525,7 +3121,6 @@ const handleDeleteProposal = async (prop) => {
               </div>
             </div>
 
-            {/* Checkbox campi selezionabili */}
             <div className="grid grid-cols-2 gap-2.5">
               {[
                 { key: 'artist', label: 'Artista' },
@@ -4579,7 +3174,513 @@ const handleDeleteProposal = async (prop) => {
         </div>
       )}
 
+      {/* Centro Notifiche Drawer */}
+      {isNotifPanelOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex justify-end">
+          <div className="bg-[#13171F] border-l border-[#232B38] w-full max-w-md h-full flex flex-col shadow-2xl">
+            <div className="p-4 border-b border-[#232B38] flex items-center justify-between">
+              <div className="flex items-center gap-2">
+                <BellRing className="w-5 h-5 text-[#C8A252]" />
+                <h3 className="text-base font-black text-[#F5F2EB]">Notifiche Time Twisters</h3>
+              </div>
+              <div className="flex items-center gap-2">
+                {unreadNotifsCount > 0 && (
+                  <button
+                    onClick={markAllNotificationsRead}
+                    className="text-xs font-bold text-[#C8A252] hover:underline flex items-center gap-1"
+                  >
+                    <Check className="w-3.5 h-3.5" /> Segna lette
+                  </button>
+                )}
+                <button
+                  onClick={() => setIsNotifPanelOpen(false)}
+                  className="p-1.5 rounded-lg text-[#9BA3B0] hover:text-[#F5F2EB]"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+            </div>
 
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              {notifications.length === 0 ? (
+                <div className="text-center text-sm text-[#697485] py-10">Nessuna notifica presente.</div>
+              ) : (
+                notifications.map(notif => {
+                  const isRead = (notif.readBy || []).includes(activeMember);
+                  return (
+                    <div
+                      key={notif.id}
+                      onClick={() => {
+                        markNotificationAsRead(notif);
+                        if (notif.targetTab) {
+                          setActiveTab(notif.targetTab);
+                          setIsNotifPanelOpen(false);
+                        }
+                      }}
+                      className={`p-3.5 rounded-2xl border cursor-pointer transition ${
+                        isRead ? 'bg-[#08090C]/70 border-[#1D2430] opacity-80' : 'bg-[#19202B] border-[#C8A252]/55 shadow-md'
+                      }`}
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-xs font-black text-[#F5F2EB]">{notif.title}</span>
+                        {!isRead && <span className="w-2.5 h-2.5 rounded-full bg-[#C94A4A] shrink-0 mt-1" />}
+                      </div>
+                      <p className="text-xs text-[#D4D8DF] mt-1 leading-relaxed">{notif.message}</p>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Dettaglio Proposta Modal */}
+      {selectedPropModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+              <div>
+                <h3 className="text-lg font-black text-white">{selectedPropModal.title}</h3>
+                <p className="text-xs text-zinc-400">
+                  {selectedPropModal.artist || 'Artista non specificato'} • Proposta da {selectedPropModal.proposedBy}
+                </p>
+              </div>
+              <button onClick={() => setSelectedPropModal(null)} className="text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="space-y-2">
+              <span className="text-xs font-bold text-zinc-400 block">Vota come {activeMember}:</span>
+              <div className="flex items-center gap-2">
+                {['yes', 'maybe', 'no'].map(val => {
+                  const active = (selectedPropModal.votes || {})[activeMember] === val;
+                  return (
+                    <button
+                      key={val}
+                      onClick={() => handleVoteProposal(selectedPropModal, val)}
+                      className={`flex-1 py-2 rounded-xl text-xs font-black border transition ${
+                        active
+                          ? val === 'yes' ? 'bg-emerald-600 border-emerald-400 text-white'
+                            : val === 'maybe' ? 'bg-amber-600 border-amber-400 text-white'
+                            : 'bg-red-600 border-red-400 text-white'
+                          : 'bg-zinc-950 border-zinc-800 text-zinc-300'
+                      }`}
+                    >
+                      {val === 'yes' ? '👍 Sì' : val === 'maybe' ? '🤔 Forse' : '👎 No'}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-2 pt-3 border-t border-zinc-800">
+              <button
+                type="button"
+                onClick={() => handleDeleteProposal(selectedPropModal)}
+                className="px-3 py-2 rounded-xl bg-red-950/60 hover:bg-red-600 border border-red-500/40 text-red-300 hover:text-white text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Elimina
+              </button>
+
+              <div className="flex items-center gap-2">
+                {selectedPropModal.status !== 'Promossa a Repertorio' && (
+                  <button
+                    onClick={() => handlePromoteProposal(selectedPropModal)}
+                    className="px-4 py-2 rounded-xl bg-gradient-to-r from-red-600 to-amber-600 text-white text-xs font-black"
+                  >
+                    Promuovi in Repertorio
+                  </button>
+                )}
+                <button
+                  onClick={() => setSelectedPropModal(null)}
+                  className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold"
+                >
+                  Chiudi
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Dettaglio Concerto Modal */}
+      {selectedConcertDetail && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl space-y-4">
+            <div className="flex items-start justify-between gap-2 border-b border-zinc-800 pb-3">
+              <div>
+                <span className="text-xs font-black text-amber-400">
+                  {new Date(`${selectedConcertDetail.date}T12:00:00`).toLocaleDateString('it-IT', {
+                    day: '2-digit', month: 'long', year: 'numeric'
+                  })}
+                </span>
+                <h3 className="text-lg font-black text-white mt-0.5">{selectedConcertDetail.venue}</h3>
+              </div>
+              <button onClick={() => setSelectedConcertDetail(null)} className="text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            {selectedConcertDetail.notes && (
+              <p className="text-xs text-zinc-300 bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+                {selectedConcertDetail.notes}
+              </p>
+            )}
+            <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+              <button onClick={() => setSelectedConcertDetail(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-xs font-bold">
+                Chiudi
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Reset Excel Modal */}
+      {isResetConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-amber-500/50 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div className="flex items-center gap-3 text-amber-400 mb-3">
+              <AlertTriangle className="w-6 h-6 shrink-0" />
+              <h3 className="text-lg font-black text-white">Ripristina dati da Excel?</h3>
+            </div>
+            <p className="text-sm text-zinc-300 leading-relaxed">
+              Questa azione riporterà tutte le tabelle ai valori originali del file <strong>TimeTwisters Scaletta.xlsx</strong>.
+            </p>
+            <div className="flex justify-end gap-2 mt-6 pt-4 border-t border-zinc-800">
+              <button type="button" onClick={() => setIsResetConfirmOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold">
+                Annulla
+              </button>
+              <button
+                type="button"
+                disabled={isSeeding}
+                onClick={() => seedInitialData(true)}
+                className="px-5 py-2 rounded-xl bg-amber-600 text-white text-sm font-black flex items-center gap-2"
+              >
+                <RefreshCw className={`w-4 h-4 ${isSeeding ? 'animate-spin' : ''}`} />
+                Sì, ripristina Excel
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Song Add/Edit Modal */}
+      {isSongModalOpen && editingSong && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+              <h3 className="text-lg font-black text-white">
+                {editingSong.id ? 'Modifica Brano' : 'Aggiungi Nuovo Brano'}
+              </h3>
+              <button onClick={() => setIsSongModalOpen(false)} className="text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveSong} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Titolo Canzone *</label>
+                  <input
+                    required
+                    type="text"
+                    value={editingSong.title}
+                    onChange={e => setEditingSong({ ...editingSong, title: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Artista *</label>
+                  <input
+                    required
+                    type="text"
+                    value={editingSong.artist}
+                    onChange={e => setEditingSong({ ...editingSong, artist: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Tipo</label>
+                  <select
+                    value={editingSong.type}
+                    onChange={e => setEditingSong({ ...editingSong, type: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  >
+                    <option value="V">V</option>
+                    <option value="M">M</option>
+                    <option value="L">L</option>
+                    <option value="">-</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">BPM</label>
+                  <input
+                    type="number"
+                    value={editingSong.bpm}
+                    onChange={e => setEditingSong({ ...editingSong, bpm: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Tonalità</label>
+                  <input
+                    type="text"
+                    value={editingSong.key}
+                    onChange={e => setEditingSong({ ...editingSong, key: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Accordi</label>
+                  <input
+                    type="text"
+                    value={editingSong.chords}
+                    onChange={e => setEditingSong({ ...editingSong, chords: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+              </div>
+              <div className="flex flex-wrap gap-3 bg-zinc-950 p-3 rounded-xl border border-zinc-800">
+                <label className="flex items-center gap-2 text-xs font-bold text-emerald-400">
+                  <input type="checkbox" checked={editingSong.bass2} onChange={e => setEditingSong({ ...editingSong, bass2: e.target.checked })} />
+                  Basso 2
+                </label>
+                <label className="flex items-center gap-2 text-xs font-bold text-amber-400">
+                  <input type="checkbox" checked={editingSong.acoustic} onChange={e => setEditingSong({ ...editingSong, acoustic: e.target.checked })} />
+                  Acustica Frise
+                </label>
+                <label className="flex items-center gap-2 text-xs font-bold text-pink-400">
+                  <input type="checkbox" checked={editingSong.totta} onChange={e => setEditingSong({ ...editingSong, totta: e.target.checked })} />
+                  Voce Totta
+                </label>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Effetti Voce</label>
+                  <input
+                    type="text"
+                    value={editingSong.vocalFx}
+                    onChange={e => setEditingSong({ ...editingSong, vocalFx: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Note</label>
+                  <input
+                    type="text"
+                    value={editingSong.notes}
+                    onChange={e => setEditingSong({ ...editingSong, notes: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+                <button type="button" onClick={() => setIsSongModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold">
+                  Annulla
+                </button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-sm font-black">
+                  Salva Brano
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* New Proposal Modal */}
+      {isPropModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+              <h3 className="text-lg font-black text-white">Nuova Proposta ({activeMember})</h3>
+              <button onClick={() => setIsPropModalOpen(false)} className="text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddProposal} className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-zinc-400 block mb-1">Titolo Brano *</label>
+                <input
+                  required
+                  type="text"
+                  value={newProp.title}
+                  onChange={e => setNewProp({ ...newProp, title: e.target.value })}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                />
+              </div>
+              <div>
+                <label className="text-xs font-bold text-zinc-400 block mb-1">Artista</label>
+                <input
+                  type="text"
+                  value={newProp.artist}
+                  onChange={e => setNewProp({ ...newProp, artist: e.target.value })}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+                <button type="button" onClick={() => setIsPropModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold">
+                  Annulla
+                </button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-amber-600 text-white text-sm font-black">
+                  Inserisci Proposta
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* New Setlist Modal */}
+      {isNewSetlistModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+              <h3 className="text-lg font-black text-white">Crea Nuova Scaletta</h3>
+              <button onClick={() => setIsNewSetlistModalOpen(false)} className="text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleCreateSetlist} className="space-y-4">
+              <div>
+                <label className="text-xs font-bold text-zinc-400 block mb-1">Nome Scaletta *</label>
+                <input
+                  required
+                  type="text"
+                  value={newSetlistForm.name}
+                  onChange={e => setNewSetlistForm({ ...newSetlistForm, name: e.target.value })}
+                  className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+                <button type="button" onClick={() => setIsNewSetlistModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold">
+                  Annulla
+                </button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-sm font-black">
+                  Crea Scaletta
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* New Concert Modal */}
+      {isConcertModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-zinc-800 pb-3 mb-4">
+              <h3 className="text-lg font-black text-white">Aggiungi Nuovo Concerto</h3>
+              <button onClick={() => setIsConcertModalOpen(false)} className="text-zinc-400 hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddConcert} className="space-y-4">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Data Concerto *</label>
+                  <input
+                    required
+                    type="date"
+                    value={newConcert.date}
+                    onChange={e => setNewConcert({ ...newConcert, date: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="text-xs font-bold text-zinc-400 block mb-1">Locale *</label>
+                  <input
+                    required
+                    type="text"
+                    value={newConcert.venue}
+                    onChange={e => setNewConcert({ ...newConcert, venue: e.target.value })}
+                    className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white outline-none"
+                  />
+                </div>
+              </div>
+              <div className="flex justify-end gap-2 pt-3 border-t border-zinc-800">
+                <button type="button" onClick={() => setIsConcertModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-zinc-300 text-sm font-bold">
+                  Annulla
+                </button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-sm font-black">
+                  Salva Concerto
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* New Finance Modal */}
+      {isFinanceModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 shadow-2xl">
+            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3 mb-4">
+              <h3 className="text-lg font-black text-[#F5F2EB]">Nuovo Movimento Cassa</h3>
+              <button onClick={() => setIsFinanceModalOpen(false)} className="text-[#9BA3B0] hover:text-[#F5F2EB]">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleAddFinance} className="space-y-4">
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setNewFinance({ ...newFinance, type: 'in', category: 'Cachet Live' })}
+                  className={`py-2.5 rounded-xl text-xs font-black border ${
+                    newFinance.type === 'in' ? 'bg-[#4E7D96] text-[#F5F2EB]' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
+                  }`}
+                >
+                  + ENTRATA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setNewFinance({ ...newFinance, type: 'out', category: 'Noleggio' })}
+                  className={`py-2.5 rounded-xl text-xs font-black border ${
+                    newFinance.type === 'out' ? 'bg-[#C94A4A] text-[#F5F2EB]' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
+                  }`}
+                >
+                  - USCITA
+                </button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input
+                  required
+                  type="date"
+                  value={newFinance.date}
+                  onChange={e => setNewFinance({ ...newFinance, date: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-[#F5F2EB]"
+                />
+                <input
+                  required
+                  type="number"
+                  step="0.01"
+                  placeholder="Importo €"
+                  value={newFinance.amount}
+                  onChange={e => setNewFinance({ ...newFinance, amount: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-[#F5F2EB]"
+                />
+              </div>
+              <input
+                required
+                type="text"
+                placeholder="Descrizione..."
+                value={newFinance.description}
+                onChange={e => setNewFinance({ ...newFinance, description: e.target.value })}
+                className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-[#F5F2EB]"
+              />
+              <div className="flex justify-end gap-2 pt-3 border-t border-[#1D2430]">
+                <button type="button" onClick={() => setIsFinanceModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#19202B] text-[#9BA3B0] text-sm font-bold">
+                  Annulla
+                </button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-[#4E7D96] text-[#F5F2EB] text-sm font-black">
+                  Registra
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
