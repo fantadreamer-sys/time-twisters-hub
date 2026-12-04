@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@layer base {
+  body {
+    background-color: #08090C;
+    color: #F5F2EB;
+    -webkit-tap-highlight-color: transparent;
+  }
+}
