@@ -1077,6 +1077,19 @@ const handleSelectMember = (memberId) => {
     }
   };
 
+const handleDeleteProposal = async (prop) => {
+  if (!user) return;
+  try {
+    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`, prop.id));
+    if (selectedPropModal?.id === prop.id) {
+      setSelectedPropModal(null);
+    }
+    showToast(`Proposta "${prop.title}" eliminata`, 'info');
+  } catch (err) {
+    console.error(err);
+    showToast("Errore durante l'eliminazione della proposta", 'error');
+  }
+};
   // ============================================================================
   // SETLIST BUILDER & STAGE MODE HANDLERS
   // ============================================================================
@@ -2280,13 +2293,24 @@ const handleSelectMember = (memberId) => {
 
                       <div className="flex items-center gap-2 shrink-0">
                         <span className="text-xs font-bold text-[#8EC0DB] bg-[#4E7D96]/15 border border-[#4E7D96]/35 px-2 py-0.5 rounded-lg">
-                          👍 {yesCount}
+                          👍 {yesCount} 
                         </span>
                         {isPromoted && (
                           <span className="hidden sm:inline-block text-[11px] font-bold text-[#DFBE75] bg-[#C8A252]/20 px-2 py-0.5 rounded-lg">
                             In Repertorio
                           </span>
                         )}
+						<button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteProposal(prop);
+                          }}
+                          title="Elimina proposta"
+                          className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A] hover:bg-[#1D2430] transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   );
@@ -2439,6 +2463,14 @@ const handleSelectMember = (memberId) => {
                             <Award className="w-3.5 h-3.5" /> Promuovi in Repertorio
                           </button>
                         )}
+						<button
+                          type="button"
+                          onClick={() => handleDeleteProposal(prop)}
+                          title="Elimina proposta"
+                          className="p-2 rounded-xl bg-[#19202B] hover:bg-[#C94A4A]/20 border border-[#232B38] hover:border-[#C94A4A]/50 text-[#9BA3B0] hover:text-[#C94A4A] transition"
+                        >
+                          <Trash2 className="w-4 h-4" />
+                        </button>
                       </div>
                     </div>
                   );
