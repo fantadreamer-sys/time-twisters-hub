@@ -37,11 +37,11 @@ const db = getFirestore(app);
 // COMPONENTI DELLA BAND
 // ============================================================================
 const BAND_MEMBERS = [
-  { id: 'Marco', name: 'Marco', role: 'Voce & Chitarra', shortRole: 'Voce / Chit', color: 'bg-[#C94A4A]', text: 'text-[#E88D8D]' },
-  { id: 'Carlotta', name: 'Carlotta', role: 'Voce (Totta) & Cori', shortRole: 'Voce Totta', color: 'bg-[#9E3337]', text: 'text-[#F0A3A3]' },
-  { id: 'Tiziano', name: 'Tiziano', role: 'Chitarra & Acustica Frise', shortRole: 'Chit / Acustica', color: 'bg-[#C8A252]', text: 'text-[#DFBE75]' },
+  { id: 'Marco', name: 'Marco', role: 'Voce', shortRole: 'Voce', color: 'bg-[#C94A4A]', text: 'text-[#E88D8D]' },
+  { id: 'Carlotta', name: 'Carlotta', role: 'Cori', shortRole: 'Cori', color: 'bg-[#9E3337]', text: 'text-[#F0A3A3]' },
+  { id: 'Tiziano', name: 'Tiziano', role: 'Chitarra', shortRole: 'Chitarra', color: 'bg-[#C8A252]', text: 'text-[#DFBE75]' },
   { id: 'Francesco', name: 'Francesco', role: 'Chitarra', shortRole: 'Chitarra', color: 'bg-[#A88234]', text: 'text-[#E6C77E]' },
-  { id: 'Piranha', name: 'Piranha', role: 'Basso & Basso 2', shortRole: 'Basso / Basso2', color: 'bg-[#4E7D96]', text: 'text-[#8EC0DB]' },
+  { id: 'Piranha', name: 'Piranha', role: 'Basso', shortRole: 'Basso', color: 'bg-[#4E7D96]', text: 'text-[#8EC0DB]' },
   { id: 'Gianni', name: 'Gianni', role: 'Batteria', shortRole: 'Batteria', color: 'bg-[#33566B]', text: 'text-[#9AD0EC]' },
   { id: 'Filippo', name: 'Filippo', role: 'Cori', shortRole: 'Cori', color: 'bg-[#5B687A]', text: 'text-[#B8C2D1]' },
 ];
