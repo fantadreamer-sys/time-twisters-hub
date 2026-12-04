@@ -638,6 +638,181 @@ const handleSelectMember = (memberId) => {
     vocalFx: false,
     totta: false,
   });
+
+  const handlePrintA4 = () => {
+    if (!activeSetlist) return;
+
+    const escapeHtml = (str) =>
+      String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+
+    const extraHeaders = [
+      printCols.artist ? '<th style="text-align:left;">Artista</th>' : '',
+      printCols.key ? '<th style="text-align:center; width:58px;">Tonalità</th>' : '',
+      printCols.chords ? '<th style="text-align:center; width:75px;">Accordi</th>' : '',
+      printCols.bpm ? '<th style="text-align:center; width:46px;">BPM</th>' : '',
+      printCols.bass2 ? '<th style="text-align:center; width:64px;">Basso 2</th>' : '',
+      printCols.acoustic ? '<th style="text-align:center; width:74px;">Acustica</th>' : '',
+      printCols.vocalFx ? '<th style="text-align:left; width:115px;">FX Marco</th>' : '',
+      printCols.totta ? '<th style="text-align:center; width:64px;">Totta</th>' : '',
+    ].join('');
+
+    const activeExtraCount = Object.values(printCols).filter(Boolean).length;
+    const totalCols = 2 + activeExtraCount;
+
+    const rowsHtml = activeSetlist.items
+      .map((item, idx) => {
+        const song = songs.find((s) => s.id === item.songId);
+        if (!song) return '';
+        const prevItem = idx > 0 ? activeSetlist.items[idx - 1] : null;
+        const showEncore = item.isEncore && (!prevItem || !prevItem.isEncore);
+        const effectiveFx = item.customFx || song.vocalFx || '-';
+
+        const encoreRow = showEncore
+          ? `<tr>
+              <td colspan="${totalCols}" style="text-align:center; font-weight:900; background:#e5e5e5; letter-spacing:2px; padding:4px;">
+                *** BIS / ENCORE ***
+              </td>
+            </tr>`
+          : '';
+
+        const extraCells = [
+          printCols.artist ? `<td style="text-align:left;">${escapeHtml(song.artist || '-')}</td>` : '',
+          printCols.key ? `<td style="text-align:center; font-weight:700;">${escapeHtml(song.key || '-')}</td>` : '',
+          printCols.chords ? `<td style="text-align:center; font-weight:700;">${escapeHtml(song.chords || '-')}</td>` : '',
+          printCols.bpm ? `<td style="text-align:center; font-weight:700;">${escapeHtml(song.bpm || '-')}</td>` : '',
+          printCols.bass2 ? `<td style="text-align:center; font-weight:800;">${song.bass2 ? 'BASSO 2' : '-'}</td>` : '',
+          printCols.acoustic ? `<td style="text-align:center; font-weight:800;">${song.acoustic ? 'ACUSTICA' : '-'}</td>` : '',
+          printCols.vocalFx ? `<td style="text-align:left;">${escapeHtml(effectiveFx)}</td>` : '',
+          printCols.totta ? `<td style="text-align:center; font-weight:800;">${song.totta ? 'TOTTA' : '-'}</td>` : '',
+        ].join('');
+
+        return `${encoreRow}
+          <tr>
+            <td style="text-align:center; font-weight:800; width:28px;">${idx + 1}</td>
+            <td style="text-align:left;"><strong>${escapeHtml(song.title)}</strong></td>
+            ${extraCells}
+          </tr>`;
+      })
+      .join('');
+
+    // Calcola dimensione font automatica per far stare tutto in 1 sola pagina A4
+    const count = activeSetlist.items.length;
+    const fontSize = count > 24 ? '8.5pt' : count > 18 ? '9.5pt' : '10.5pt';
+    const cellPad = count > 24 ? '3px 5px' : count > 18 ? '4px 6px' : '5px 7px';
+
+    const printHtml = `<!doctype html>
+      <html lang="it">
+        <head>
+          <meta charset="utf-8" />
+          <title>${escapeHtml(activeSetlist.name)}</title>
+          <style>
+            @page { size: A4 portrait; margin: 10mm; }
+            * { box-sizing: border-box; }
+            body {
+              font-family: Arial, Helvetica, sans-serif;
+              color: #000;
+              background: #fff;
+              margin: 0;
+              padding: 0;
+            }
+            .header {
+              display: flex;
+              justify-content: space-between;
+              align-items: baseline;
+              border-bottom: 2px solid #000;
+              padding-bottom: 5px;
+              margin-bottom: 8px;
+            }
+            .header h1 {
+              font-size: 14pt;
+              margin: 0;
+              font-weight: 900;
+              text-transform: uppercase;
+            }
+            .header span {
+              font-size: 9.5pt;
+              font-weight: 700;
+            }
+            table {
+              width: 100%;
+              border-collapse: collapse;
+              font-size: ${fontSize};
+            }
+            th, td {
+              border: 1px solid #222;
+              padding: ${cellPad};
+              vertical-align: middle;
+              line-height: 1.25;
+            }
+            th {
+              background: #efefef;
+              font-weight: 800;
+              text-transform: uppercase;
+              font-size: 8pt;
+            }
+            tr { page-break-inside: avoid; }
+          </style>
+        </head>
+        <body>
+          <div class="header">
+            <h1>TIME TWISTERS — ${escapeHtml(activeSetlist.name)}</h1>
+            <span>${count} brani</span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th style="text-align:center; width:28px;">#</th>
+                <th style="text-align:left;">Canzone</th>
+                ${extraHeaders}
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml}
+            </tbody>
+          </table>
+        </body>
+      </html>`;
+
+    // Usa un iframe nascosto per stampare il foglio A4 pulito senza popup bloccati
+    const oldFrame = document.getElementById('tt-print-frame');
+    if (oldFrame) oldFrame.remove();
+
+    const iframe = document.createElement('iframe');
+    iframe.id = 'tt-print-frame';
+    iframe.style.position = 'fixed';
+    iframe.style.right = '0';
+    iframe.style.bottom = '0';
+    iframe.style.width = '0';
+    iframe.style.height = '0';
+    iframe.style.border = '0';
+    document.body.appendChild(iframe);
+
+    const doc = iframe.contentWindow.document;
+    doc.open();
+    doc.write(printHtml);
+    doc.close();
+
+    setTimeout(() => {
+      iframe.contentWindow.focus();
+      iframe.contentWindow.print();
+    }, 200);
+  };
+
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [printCols, setPrintCols] = useState({
+    artist: false,
+    key: true,
+    chords: false,
+    bpm: true,
+    bass2: false,
+    acoustic: false,
+    vocalFx: false,
+    totta: false,
+  });
   const [isNewSetlistModalOpen, setIsNewSetlistModalOpen] = useState(false);
   const [newSetlistForm, setNewSetlistForm] = useState({ name: '', concertId: '' });
 
@@ -2598,81 +2773,7 @@ const handleDeleteProposal = async (prop) => {
               ))}
             </div>
 
-            <div className="hidden print-only mb-4 border-b-2 border-black pb-2">
-              <h1 className="text-2xl font-black">TIME TWISTERS — {activeSetlist?.name}</h1>
-              <p className="text-sm">Totale brani: {activeSetlist?.items?.length || 0}</p>
-            </div>
-			
-			{/* TABELLA DINAMICA DEDICATA ALLA STAMPA SU SINGOLA PAGINA A4 */}
-            {activeSetlist && (
-              <div className="hidden print-only print-a4-sheet">
-                <div className="flex items-baseline justify-between border-b-2 border-black pb-1.5 mb-2">
-                  <h1 className="text-lg font-black uppercase tracking-tight text-black">
-                    TIME TWISTERS — {activeSetlist.name}
-                  </h1>
-                  <span className="text-xs font-bold text-black">
-                    {activeSetlist.items?.length || 0} brani
-                  </span>
-                </div>
-
-                <table className="print-a4-table">
-                  <thead>
-                    <tr>
-                      <th className="w-8 text-center">#</th>
-                      <th className="text-left">Canzone</th>
-                      {printCols.artist && <th className="text-left">Artista</th>}
-                      {printCols.key && <th className="text-center">Tonalità</th>}
-                      {printCols.chords && <th className="text-center">Accordi Eseguiti</th>}
-                      {printCols.bpm && <th className="text-center">BPM</th>}
-                      {printCols.bass2 && <th className="text-center">Basso 2</th>}
-                      {printCols.acoustic && <th className="text-center">Acustica Frise</th>}
-                      {printCols.vocalFx && <th className="text-left">FX Marco</th>}
-                      {printCols.totta && <th className="text-center">Voce Totta</th>}
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {activeSetlist.items.map((item, idx) => {
-                      const song = songs.find(s => s.id === item.songId);
-                      if (!song) return null;
-                      const prevItem = idx > 0 ? activeSetlist.items[idx - 1] : null;
-                      const showEncoreRow = item.isEncore && (!prevItem || !prevItem.isEncore);
-                      const effectiveFx = item.customFx || song.vocalFx || '-';
-                      const activeExtraColsCount = Object.values(printCols).filter(Boolean).length;
-
-                      return (
-                        <React.Fragment key={`print_${item.songId}_${idx}`}>
-                          {showEncoreRow && (
-                            <tr>
-                              <td
-                                colSpan={2 + activeExtraColsCount}
-                                className="text-center font-black uppercase tracking-widest bg-neutral-200"
-                              >
-                                *** BIS / ENCORE ***
-                              </td>
-                            </tr>
-                          )}
-                          <tr>
-                            <td className="text-center font-bold">{idx + 1}</td>
-                            <td className="text-left">
-                              <strong className="font-black">{song.title}</strong>
-                            </td>
-                            {printCols.artist && <td className="text-left">{song.artist || '-'}</td>}
-                            {printCols.key && <td className="text-center font-bold">{song.key || '-'}</td>}
-                            {printCols.chords && <td className="text-center font-bold">{song.chords || '-'}</td>}
-                            {printCols.bpm && <td className="text-center font-bold">{song.bpm || '-'}</td>}
-                            {printCols.bass2 && <td className="text-center font-black">{song.bass2 ? 'BASSO 2' : '-'}</td>}
-                            {printCols.acoustic && <td className="text-center font-black">{song.acoustic ? 'ACUSTICA' : '-'}</td>}
-                            {printCols.vocalFx && <td className="text-left">{effectiveFx}</td>}
-                            {printCols.totta && <td className="text-center font-black">{song.totta ? 'TOTTA' : '-'}</td>}
-                          </tr>
-                        </React.Fragment>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-            )}
-			
+            
             {activeSetlist && (
               <div className="space-y-2.5 no-print">
                 {activeSetlist.items.length === 0 ? (
@@ -4364,7 +4465,7 @@ const handleDeleteProposal = async (prop) => {
 	
 	{/* Modal Configurazione Stampa Dinamica A4 */}
       {isPrintModalOpen && activeSetlist && (
-        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
             <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
               <div>
@@ -4372,7 +4473,7 @@ const handleDeleteProposal = async (prop) => {
                   <Printer className="w-5 h-5 text-[#C8A252]" /> Configura Stampa Scaletta (A4)
                 </h3>
                 <p className="text-xs text-[#9BA3B0] mt-0.5">
-                  Ordine e Nome Canzone (in grassetto) sono fissi. Scegli quali altre colonne includere:
+                  Ordine e Canzone (in grassetto) sono fissi. Scegli quali altre colonne includere:
                 </p>
               </div>
               <button onClick={() => setIsPrintModalOpen(false)} className="text-[#9BA3B0] hover:text-[#F5F2EB]">
@@ -4380,7 +4481,7 @@ const handleDeleteProposal = async (prop) => {
               </button>
             </div>
 
-            {/* Preset rapidi per strumento */}
+            {/* Preset rapidi */}
             <div>
               <span className="text-[11px] font-bold uppercase tracking-wider text-[#9BA3B0] block mb-2">
                 Preset rapidi per componente:
@@ -4467,7 +4568,7 @@ const handleDeleteProposal = async (prop) => {
                 type="button"
                 onClick={() => {
                   setIsPrintModalOpen(false);
-                  setTimeout(() => window.print(), 150);
+                  handlePrintA4();
                 }}
                 className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C94A4A] to-[#C8A252] text-[#F5F2EB] text-xs font-black flex items-center gap-2 shadow-lg"
               >
