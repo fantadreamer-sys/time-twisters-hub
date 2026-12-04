@@ -627,6 +627,17 @@ const handleSelectMember = (memberId) => {
   const [selectedSetlistId, setSelectedSetlistId] = useState('set_191226');
   const [stageMode, setStageMode] = useState(false);
   const [stageMemberFilter, setStageMemberFilter] = useState('ALL');
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [printCols, setPrintCols] = useState({
+    artist: false,
+    key: true,
+    chords: false,
+    bpm: true,
+    bass2: false,
+    acoustic: false,
+    vocalFx: false,
+    totta: false,
+  });
   const [isNewSetlistModalOpen, setIsNewSetlistModalOpen] = useState(false);
   const [newSetlistForm, setNewSetlistForm] = useState({ name: '', concertId: '' });
 
@@ -1570,10 +1581,44 @@ const handleDeleteProposal = async (prop) => {
     <div className="min-h-screen bg-[#08090C] text-[#F5F2EB] font-sans selection:bg-[#C94A4A] selection:text-[#F5F2EB] pb-24 md:pb-10">
       <style>{`
         @media print {
-          body { background: white !important; color: black !important; }
+          @page { size: A4 portrait; margin: 8mm; }
+          html, body {
+            background: white !important;
+            color: black !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            -webkit-print-color-adjust: exact;
+            print-color-adjust: exact;
+          }
           .no-print { display: none !important; }
           .print-only { display: block !important; }
-          .print-card { border: 1px solid #ccc !important; background: white !important; color: black !important; page-break-inside: avoid; }
+          .print-a4-sheet {
+            width: 100% !important;
+            max-width: 100% !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            page-break-inside: avoid;
+            break-inside: avoid;
+          }
+          .print-a4-table {
+            width: 100% !important;
+            border-collapse: collapse !important;
+            font-size: 9.5pt !important;
+            line-height: 1.2 !important;
+          }
+          .print-a4-table th,
+          .print-a4-table td {
+            border: 1px solid #222 !important;
+            padding: 3.5px 6px !important;
+            color: #000 !important;
+            vertical-align: middle !important;
+          }
+          .print-a4-table th {
+            background-color: #efefef !important;
+            font-weight: 800 !important;
+            text-transform: uppercase !important;
+            font-size: 8pt !important;
+          }
         }
       `}</style>
 
@@ -2509,7 +2554,7 @@ const handleDeleteProposal = async (prop) => {
 
               <div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={() => window.print()}
+                  onClick={() => setIsPrintModalOpen(true)}
                   className="px-3.5 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB] text-xs font-bold flex items-center gap-2 border border-[#232B38]"
                 >
                   <Printer className="w-4 h-4 text-[#C8A252]" /> Stampa / PDF
@@ -2557,9 +2602,79 @@ const handleDeleteProposal = async (prop) => {
               <h1 className="text-2xl font-black">TIME TWISTERS — {activeSetlist?.name}</h1>
               <p className="text-sm">Totale brani: {activeSetlist?.items?.length || 0}</p>
             </div>
-
+			
+			{/* TABELLA DINAMICA DEDICATA ALLA STAMPA SU SINGOLA PAGINA A4 */}
             {activeSetlist && (
-              <div className="space-y-2.5">
+              <div className="hidden print-only print-a4-sheet">
+                <div className="flex items-baseline justify-between border-b-2 border-black pb-1.5 mb-2">
+                  <h1 className="text-lg font-black uppercase tracking-tight text-black">
+                    TIME TWISTERS — {activeSetlist.name}
+                  </h1>
+                  <span className="text-xs font-bold text-black">
+                    {activeSetlist.items?.length || 0} brani
+                  </span>
+                </div>
+
+                <table className="print-a4-table">
+                  <thead>
+                    <tr>
+                      <th className="w-8 text-center">#</th>
+                      <th className="text-left">Canzone</th>
+                      {printCols.artist && <th className="text-left">Artista</th>}
+                      {printCols.key && <th className="text-center">Tonalità</th>}
+                      {printCols.chords && <th className="text-center">Accordi Eseguiti</th>}
+                      {printCols.bpm && <th className="text-center">BPM</th>}
+                      {printCols.bass2 && <th className="text-center">Basso 2</th>}
+                      {printCols.acoustic && <th className="text-center">Acustica Frise</th>}
+                      {printCols.vocalFx && <th className="text-left">FX Marco</th>}
+                      {printCols.totta && <th className="text-center">Voce Totta</th>}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {activeSetlist.items.map((item, idx) => {
+                      const song = songs.find(s => s.id === item.songId);
+                      if (!song) return null;
+                      const prevItem = idx > 0 ? activeSetlist.items[idx - 1] : null;
+                      const showEncoreRow = item.isEncore && (!prevItem || !prevItem.isEncore);
+                      const effectiveFx = item.customFx || song.vocalFx || '-';
+                      const activeExtraColsCount = Object.values(printCols).filter(Boolean).length;
+
+                      return (
+                        <React.Fragment key={`print_${item.songId}_${idx}`}>
+                          {showEncoreRow && (
+                            <tr>
+                              <td
+                                colSpan={2 + activeExtraColsCount}
+                                className="text-center font-black uppercase tracking-widest bg-neutral-200"
+                              >
+                                *** BIS / ENCORE ***
+                              </td>
+                            </tr>
+                          )}
+                          <tr>
+                            <td className="text-center font-bold">{idx + 1}</td>
+                            <td className="text-left">
+                              <strong className="font-black">{song.title}</strong>
+                            </td>
+                            {printCols.artist && <td className="text-left">{song.artist || '-'}</td>}
+                            {printCols.key && <td className="text-center font-bold">{song.key || '-'}</td>}
+                            {printCols.chords && <td className="text-center font-bold">{song.chords || '-'}</td>}
+                            {printCols.bpm && <td className="text-center font-bold">{song.bpm || '-'}</td>}
+                            {printCols.bass2 && <td className="text-center font-black">{song.bass2 ? 'BASSO 2' : '-'}</td>}
+                            {printCols.acoustic && <td className="text-center font-black">{song.acoustic ? 'ACUSTICA' : '-'}</td>}
+                            {printCols.vocalFx && <td className="text-left">{effectiveFx}</td>}
+                            {printCols.totta && <td className="text-center font-black">{song.totta ? 'TOTTA' : '-'}</td>}
+                          </tr>
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+			
+            {activeSetlist && (
+              <div className="space-y-2.5 no-print">
                 {activeSetlist.items.length === 0 ? (
                   <div className="bg-[#13171F] border border-dashed border-[#232B38] rounded-2xl p-10 text-center text-[#9BA3B0]">
                     Questa scaletta è ancora vuota. Usa il selettore qui sotto per aggiungere brani dal repertorio!
@@ -4246,6 +4361,124 @@ const handleDeleteProposal = async (prop) => {
     </div>
   </div>
 )}
+	
+	{/* Modal Configurazione Stampa Dinamica A4 */}
+      {isPrintModalOpen && activeSetlist && (
+        <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4 no-print">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-lg w-full p-6 shadow-2xl space-y-5">
+            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
+              <div>
+                <h3 className="text-lg font-black text-[#F5F2EB] flex items-center gap-2">
+                  <Printer className="w-5 h-5 text-[#C8A252]" /> Configura Stampa Scaletta (A4)
+                </h3>
+                <p className="text-xs text-[#9BA3B0] mt-0.5">
+                  Ordine e Nome Canzone (in grassetto) sono fissi. Scegli quali altre colonne includere:
+                </p>
+              </div>
+              <button onClick={() => setIsPrintModalOpen(false)} className="text-[#9BA3B0] hover:text-[#F5F2EB]">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Preset rapidi per strumento */}
+            <div>
+              <span className="text-[11px] font-bold uppercase tracking-wider text-[#9BA3B0] block mb-2">
+                Preset rapidi per componente:
+              </span>
+              <div className="flex flex-wrap gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setPrintCols({ artist: false, key: false, chords: false, bpm: false, bass2: false, acoustic: false, vocalFx: false, totta: false })}
+                  className="px-2.5 py-1 rounded-lg bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF]"
+                >
+                  Solo Scaletta (Minima)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintCols({ artist: false, key: false, chords: false, bpm: true, bass2: false, acoustic: false, vocalFx: false, totta: false })}
+                  className="px-2.5 py-1 rounded-lg bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#8EC0DB]"
+                >
+                  Gianni (BPM)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintCols({ artist: false, key: false, chords: true, bpm: false, bass2: false, acoustic: true, vocalFx: false, totta: false })}
+                  className="px-2.5 py-1 rounded-lg bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#DFBE75]"
+                >
+                  Tiziano (Accordi + Acustica)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintCols({ artist: false, key: true, chords: false, bpm: false, bass2: true, acoustic: false, vocalFx: false, totta: false })}
+                  className="px-2.5 py-1 rounded-lg bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#8EC0DB]"
+                >
+                  Piranha (Ton + Basso 2)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setPrintCols({ artist: false, key: false, chords: false, bpm: false, bass2: false, acoustic: false, vocalFx: true, totta: true })}
+                  className="px-2.5 py-1 rounded-lg bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#E88D8D]"
+                >
+                  Marco / Carlotta (FX + Totta)
+                </button>
+              </div>
+            </div>
+
+            {/* Checkbox campi selezionabili */}
+            <div className="grid grid-cols-2 gap-2.5">
+              {[
+                { key: 'artist', label: 'Artista' },
+                { key: 'key', label: 'Tonalità' },
+                { key: 'chords', label: 'Accordi Eseguiti' },
+                { key: 'bpm', label: 'BPM' },
+                { key: 'bass2', label: 'Basso 2' },
+                { key: 'acoustic', label: 'Acustica Frise' },
+                { key: 'vocalFx', label: 'FX Marco' },
+                { key: 'totta', label: 'Voce Totta' },
+              ].map(col => (
+                <label
+                  key={col.key}
+                  className={`flex items-center justify-between p-3 rounded-xl border cursor-pointer transition ${
+                    printCols[col.key]
+                      ? 'bg-[#C8A252]/15 border-[#C8A252] text-[#F5F2EB]'
+                      : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
+                  }`}
+                >
+                  <span className="text-xs font-bold">{col.label}</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(printCols[col.key])}
+                    onChange={() => setPrintCols(prev => ({ ...prev, [col.key]: !prev[col.key] }))}
+                    className="accent-[#C8A252] w-4 h-4"
+                  />
+                </label>
+              ))}
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-3 border-t border-[#1D2430]">
+              <button
+                type="button"
+                onClick={() => setIsPrintModalOpen(false)}
+                className="px-4 py-2 rounded-xl bg-[#19202B] text-[#9BA3B0] text-xs font-bold"
+              >
+                Annulla
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setIsPrintModalOpen(false);
+                  setTimeout(() => window.print(), 150);
+                }}
+                className="px-5 py-2.5 rounded-xl bg-gradient-to-r from-[#C94A4A] to-[#C8A252] text-[#F5F2EB] text-xs font-black flex items-center gap-2 shadow-lg"
+              >
+                <Printer className="w-4 h-4" /> Stampa Pagina A4
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+
     </div>
   );
 }
