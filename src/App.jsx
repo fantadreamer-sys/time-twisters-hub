@@ -547,7 +547,46 @@ const TypeBadge = ({ type }) => {
 // ============================================================================
 export function App() {
   const [user, setUser] = useState(null);
-  const [activeMember, setActiveMember] = useState('Marco');
+  
+  
+  const [activeMember, setActiveMember] = useState(() => {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const fromUrl = params.get('chi') || params.get('utente');
+    if (fromUrl) {
+      const matched = BAND_MEMBERS.find(m => m.id.toLowerCase() === fromUrl.trim().toLowerCase());
+      if (matched) {
+        localStorage.setItem('tt_active_member', matched.id);
+        return matched.id;
+      }
+    }
+    const saved = localStorage.getItem('tt_active_member');
+    if (saved && BAND_MEMBERS.some(m => m.id === saved)) {
+      return saved;
+    }
+  }
+  return 'Marco';
+});
+
+const [showWelcomePicker, setShowWelcomePicker] = useState(() => {
+  if (typeof window !== 'undefined') {
+    const params = new URLSearchParams(window.location.search);
+    const hasUrlMember = Boolean(params.get('chi') || params.get('utente'));
+    const hasSavedMember = Boolean(localStorage.getItem('tt_active_member'));
+    return !hasUrlMember && !hasSavedMember;
+  }
+  return false;
+});
+
+const handleSelectMember = (memberId) => {
+  setActiveMember(memberId);
+  if (typeof window !== 'undefined') {
+    localStorage.setItem('tt_active_member', memberId);
+  }
+  setShowWelcomePicker(false);
+};
+  
+  
   const [activeTab, setActiveTab] = useState('home');
 
   const [songs, setSongs] = useState([]);
@@ -1565,7 +1604,7 @@ export function App() {
                   return (
                     <button
                       key={member.id}
-                      onClick={() => setActiveMember(member.id)}
+                      onClick={() => handleSelectMember(member.id)}
                       className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 shrink-0 ${
                         isSelected
                           ? `${member.color} text-white shadow-md ring-1 ring-[#F5F2EB]/40`
@@ -4144,6 +4183,37 @@ export function App() {
           </div>
         </div>
       )}
+	  {/* Schermata "Chi sei?" al primo avvio (se non ha usato il link ?chi=Nome) */}
+{showWelcomePicker && (
+  <div className="fixed inset-0 z-50 bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
+    <div className="bg-[#13171F] border border-[#C8A252]/60 rounded-3xl max-w-md w-full p-6 shadow-2xl text-center space-y-5">
+      <div className="flex justify-center">
+        <TimeTwistersEmblem className="w-24 h-24" />
+      </div>
+      <div>
+        <h3 className="text-xl font-black text-[#F5F2EB]">Benvenuto nei Time Twisters!</h3>
+        <p className="text-xs text-[#9BA3B0] mt-1">
+          Tocca il tuo nome una sola volta: il telefono lo ricorderà automaticamente.
+        </p>
+      </div>
+      <div className="grid grid-cols-2 gap-2.5">
+        {BAND_MEMBERS.map(m => (
+          <button
+            key={m.id}
+            onClick={() => handleSelectMember(m.id)}
+            className="p-3 rounded-2xl bg-[#08090C] hover:bg-[#1C222E] border border-[#232B38] hover:border-[#C8A252] flex items-center gap-2.5 transition text-left"
+          >
+            <MemberAvatar memberId={m.id} size="md" />
+            <div>
+              <div className="text-sm font-black text-[#F5F2EB]">{m.name}</div>
+              <div className="text-[10px] text-[#9BA3B0]">{m.shortRole}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+    </div>
+  </div>
+)}
     </div>
   );
 }
