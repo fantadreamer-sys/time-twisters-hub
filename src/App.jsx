@@ -37,11 +37,11 @@ const db = getFirestore(app);
 // COMPONENTI DELLA BAND
 // ============================================================================
 const BAND_MEMBERS = [
-  { id: 'Marco', name: 'Marco', role: 'Voce & Chitarra', shortRole: 'Voce / Chit', color: 'bg-[#C94A4A]', text: 'text-[#E88D8D]' },
-  { id: 'Carlotta', name: 'Carlotta', role: 'Voce (Totta) & Cori', shortRole: 'Voce Totta', color: 'bg-[#9E3337]', text: 'text-[#F0A3A3]' },
-  { id: 'Tiziano', name: 'Tiziano', role: 'Chitarra & Acustica Frise', shortRole: 'Chit / Acustica', color: 'bg-[#C8A252]', text: 'text-[#DFBE75]' },
+  { id: 'Marco', name: 'Marco', role: 'Voce', shortRole: 'Voce', color: 'bg-[#C94A4A]', text: 'text-[#E88D8D]' },
+  { id: 'Carlotta', name: 'Carlotta', role: 'Cori', shortRole: 'Cori', color: 'bg-[#9E3337]', text: 'text-[#F0A3A3]' },
+  { id: 'Tiziano', name: 'Tiziano', role: 'Chitarra', shortRole: 'Chitarra', color: 'bg-[#C8A252]', text: 'text-[#DFBE75]' },
   { id: 'Francesco', name: 'Francesco', role: 'Chitarra', shortRole: 'Chitarra', color: 'bg-[#A88234]', text: 'text-[#E6C77E]' },
-  { id: 'Piranha', name: 'Piranha', role: 'Basso & Basso 2', shortRole: 'Basso / Basso2', color: 'bg-[#4E7D96]', text: 'text-[#8EC0DB]' },
+  { id: 'Piranha', name: 'Piranha', role: 'Basso', shortRole: 'Basso', color: 'bg-[#4E7D96]', text: 'text-[#8EC0DB]' },
   { id: 'Gianni', name: 'Gianni', role: 'Batteria', shortRole: 'Batteria', color: 'bg-[#33566B]', text: 'text-[#9AD0EC]' },
   { id: 'Filippo', name: 'Filippo', role: 'Cori', shortRole: 'Cori', color: 'bg-[#5B687A]', text: 'text-[#B8C2D1]' },
 ];
@@ -1576,14 +1576,17 @@ export function App() {
               )}
             </button>
 
-            <button
-              onClick={() => setIsResetConfirmOpen(true)}
-              title="Ripristina i dati esatti dal file Excel TimeTwisters Scaletta.xlsx"
-              className="px-3 py-2 rounded-xl bg-[#13171F] hover:bg-[#1C222E] text-[#C8A252] border border-[#232B38] hover:border-[#C8A252]/60 text-xs font-bold flex items-center gap-1.5 transition"
-            >
-              <RotateCcw className="w-3.5 h-3.5" />
-              <span className="hidden xl:inline">Ripristina Excel</span>
-            </button>
+            {/* Reset from Excel Button (visibile solo a Marco) */}
+            {activeMember === 'Marco' && (
+              <button
+                onClick={() => setIsResetConfirmOpen(true)}
+                title="Ripristina i dati esatti dal file Excel TimeTwisters Scaletta.xlsx"
+                className="px-3 py-2 rounded-xl bg-[#13171F] hover:bg-[#1C222E] text-[#C8A252] border border-[#232B38] hover:border-[#C8A252]/60 text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <RotateCcw className="w-3.5 h-3.5" />
+                <span className="hidden xl:inline">Ripristina Excel</span>
+              </button>
+            )}
           </div>
         </div>
 
