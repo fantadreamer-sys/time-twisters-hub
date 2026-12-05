@@ -416,11 +416,12 @@ export function App() {
   });
 
   // Concerti UI States
-  const [concertViewMode, setConcertViewMode] = useState('list');
+  const [concertViewMode, setConcertViewMode] = useState('grid');
   const [selectedConcertDetail, setSelectedConcertDetail] = useState(null);
   const [isConcertModalOpen, setIsConcertModalOpen] = useState(false);
   const [newConcert, setNewConcert] = useState({
     date: '', venue: '', city: 'Firenze', status: 'Prossimo', cachet: 200,
+    soundcheckTime: '', startTime: '', endTime: '',
     lineup: BAND_MEMBERS.map(m => m.id), notes: ''
   });
 
@@ -429,7 +430,17 @@ export function App() {
   const [calMonth, setCalMonth] = useState(11);
   const [calViewMode, setCalViewMode] = useState('month');
   const [selectedDayStr, setSelectedDayStr] = useState('2026-12-19');
-  const [dayEventForm, setDayEventForm] = useState({ type: 'P', title: '', notes: '', notifyEnabled: false });
+  const [dayEventForm, setDayEventForm] = useState({
+    type: 'P',
+    title: '',
+    startTime: '',
+    endTime: '',
+    rehearsalRoom: '',
+    soundcheckTime: '',
+    venue: '',
+    notes: '',
+    notifyEnabled: false
+  });
 
   // Cassa Comune UI States
   const [financeYearFilter, setFinanceYearFilter] = useState('ALL');
@@ -1204,36 +1215,71 @@ export function App() {
     e.preventDefault();
     if (!user || !selectedDayStr) return;
     const existing = calendarEvents.find(ev => ev.date === selectedDayStr);
-    const defaultTitle = dayEventForm.type === 'P' ? 'Prova Time Twisters' : dayEventForm.type === 'C' ? 'Concerto Live' : 'Indisponibilità (X)';
+    const defaultTitle =
+      dayEventForm.type === 'P'
+        ? 'Prova Time Twisters'
+        : dayEventForm.type === 'C'
+        ? 'Concerto Live'
+        : 'Indisponibilità (X)';
     const finalTitle = dayEventForm.title.trim() || defaultTitle;
     const formattedDate = new Date(`${selectedDayStr}T12:00:00`).toLocaleDateString('it-IT', {
-      day: '2-digit', month: '2-digit', year: 'numeric'
+      day: '2-digit',
+      month: '2-digit',
+      year: 'numeric'
     });
+
+    const eventPayload = {
+      type: dayEventForm.type,
+      title: finalTitle,
+      startTime: dayEventForm.startTime || '',
+      endTime: dayEventForm.endTime || '',
+      rehearsalRoom: dayEventForm.type === 'P' ? (dayEventForm.rehearsalRoom || '') : '',
+      soundcheckTime: dayEventForm.type === 'C' ? (dayEventForm.soundcheckTime || '') : '',
+      venue: dayEventForm.type === 'C' ? (dayEventForm.venue || '') : '',
+      notes: dayEventForm.notes,
+      notifyEnabled: Boolean(dayEventForm.notifyEnabled)
+    };
 
     try {
       if (existing) {
-        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`, existing.id), {
-          type: dayEventForm.type,
-          title: finalTitle,
-          notes: dayEventForm.notes,
-          notifyEnabled: Boolean(dayEventForm.notifyEnabled)
-        });
+        await updateDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`, existing.id),
+          eventPayload
+        );
       } else {
-        await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`), {
-          date: selectedDayStr,
-          type: dayEventForm.type,
-          title: finalTitle,
-          unavailable: [],
-          notes: dayEventForm.notes,
-          notifyEnabled: Boolean(dayEventForm.notifyEnabled)
-        });
+        await addDoc(
+          collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`),
+          {
+            date: selectedDayStr,
+            unavailable: [],
+            ...eventPayload
+          }
+        );
       }
 
       if (dayEventForm.notifyEnabled) {
+        const extraDetails =
+          dayEventForm.type === 'P'
+            ? [
+                dayEventForm.startTime ? `ore ${dayEventForm.startTime}` : '',
+                dayEventForm.rehearsalRoom ? `c/o ${dayEventForm.rehearsalRoom}` : ''
+              ]
+                .filter(Boolean)
+                .join(' ')
+            : dayEventForm.type === 'C'
+            ? [
+                dayEventForm.venue ? `@ ${dayEventForm.venue}` : '',
+                dayEventForm.soundcheckTime ? `(SC ${dayEventForm.soundcheckTime})` : '',
+                dayEventForm.startTime ? `inizio ${dayEventForm.startTime}` : ''
+              ]
+                .filter(Boolean)
+                .join(' ')
+            : '';
+
         await broadcastNotification({
           type: 'calendar',
           title: `🔔 Evento in Calendario (${formattedDate})`,
-          message: `${activeMember}: "${finalTitle}" con notifica attiva.`,
+          message: `${activeMember}: "${finalTitle}"${extraDetails ? ` — ${extraDetails}` : ''}.`,
           targetTab: 'calendario'
         });
       }
@@ -2802,11 +2848,16 @@ export function App() {
                           onClick={() => {
                             setSelectedDayStr(dateStr);
                             setDayEventForm({
-                              type: ev?.type || 'P',
-                              title: ev?.title || '',
-                              notes: ev?.notes || '',
-                              notifyEnabled: Boolean(ev?.notifyEnabled)
-                            });
+								type: ev?.type || 'P',
+								title: ev?.title || '',
+								startTime: ev?.startTime || '',
+								endTime: ev?.endTime || '',
+								rehearsalRoom: ev?.rehearsalRoom || '',
+								soundcheckTime: ev?.soundcheckTime || '',
+								venue: ev?.venue || '',
+								notes: ev?.notes || '',
+								notifyEnabled: Boolean(ev?.notifyEnabled)
+							});
                           }}
                           className={`h-20 md:h-24 rounded-xl p-1.5 border text-left flex flex-col justify-between transition relative ${
                             isSelected
@@ -2872,64 +2923,179 @@ export function App() {
                 </div>
 
                 {(() => {
-                  const ev = selectedDayEvents[0];
-                  const unav = ev?.unavailable || [];
-                  const amIUnavailable = unav.includes(activeMember);
+  const ev = selectedDayEvents[0];
+  const unav = ev?.unavailable || [];
+  const amIUnavailable = unav.includes(activeMember);
 
-                  return (
-                    <div className="space-y-4">
-                      <button
-                        onClick={() => toggleMyUnavailability(selectedDayStr)}
-                        className={`w-full py-3 px-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 border transition ${
-                          amIUnavailable
-                            ? 'bg-[#4E7D96]/25 border-[#4E7D96] text-[#9AD0EC]'
-                            : 'bg-[#C94A4A]/20 border-[#C94A4A] text-[#E88D8D]'
-                        }`}
-                      >
-                        {amIUnavailable ? `Segnami PRESENTE (${activeMember})` : `Segna "NON CI SONO (X)" (${activeMember})`}
-                      </button>
+  return (
+    <div className="space-y-4">
+      {ev && (ev.startTime || ev.endTime || ev.rehearsalRoom || ev.soundcheckTime || ev.venue) && (
+        <div className="bg-[#08090C] p-3 rounded-xl border border-[#232B38] space-y-1 text-xs">
+          {ev.type === 'P' && (
+            <>
+              {(ev.startTime || ev.endTime) && (
+                <div className="text-[#8EC0DB] font-bold">
+                  🕒 Orario Prova: {ev.startTime || '--:--'} - {ev.endTime || '--:--'}
+                </div>
+              )}
+              {ev.rehearsalRoom && (
+                <div className="text-[#F5F2EB] font-semibold">
+                  📍 Sala Prove: {ev.rehearsalRoom}
+                </div>
+              )}
+            </>
+          )}
+
+          {ev.type === 'C' && (
+            <>
+              {ev.venue && (
+                <div className="text-[#F5F2EB] font-bold">
+                  📍 Luogo: {ev.venue}
+                </div>
+              )}
+              <div className="flex flex-wrap gap-3 text-[#E88D8D] font-bold">
+                {ev.soundcheckTime && <span>🎛️ Soundcheck: {ev.soundcheckTime}</span>}
+                {ev.startTime && <span>🎸 Inizio: {ev.startTime}</span>}
+                {ev.endTime && <span>🏁 Fine: {ev.endTime}</span>}
+              </div>
+            </>
+          )}
+        </div>
+      )}
+
+      <button
+        onClick={() => toggleMyUnavailability(selectedDayStr)}
+        className={`w-full py-3 px-4 rounded-xl font-black text-sm flex items-center justify-center gap-2 border transition ${
+          amIUnavailable
+            ? 'bg-[#4E7D96]/25 border-[#4E7D96] text-[#9AD0EC]'
+            : 'bg-[#C94A4A]/20 border-[#C94A4A] text-[#E88D8D]'
+        }`}
+      >
+        {amIUnavailable ? `Segnami PRESENTE (${activeMember})` : `Segna "NON CI SONO (X)" (${activeMember})`}
+      </button>
 
                       <form onSubmit={handleSaveDayEvent} className="space-y-3 pt-2 border-t border-[#1D2430]">
-                        <div className="grid grid-cols-3 gap-1.5">
-                          {[
-                            { val: 'P', label: 'Prova (P)', activeClass: 'bg-[#4E7D96] text-[#F5F2EB]' },
-                            { val: 'C', label: 'Concerto (C)', activeClass: 'bg-[#C94A4A] text-[#F5F2EB]' },
-                            { val: 'X', label: 'Assenze (X)', activeClass: 'bg-[#C8A252] text-[#08090C]' },
-                          ].map(opt => (
-                            <button
-                              type="button"
-                              key={opt.val}
-                              onClick={() => setDayEventForm(f => ({ ...f, type: opt.val }))}
-                              className={`py-2 px-2 rounded-xl text-xs font-bold border transition ${
-                                dayEventForm.type === opt.val ? opt.activeClass : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
-                              }`}
-                            >
-                              {opt.label}
-                            </button>
-                          ))}
-                        </div>
-                        <input
-                          type="text"
-                          placeholder="Titolo evento..."
-                          value={dayEventForm.title}
-                          onChange={(e) => setDayEventForm(f => ({ ...f, title: e.target.value }))}
-                          className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-xs text-[#F5F2EB] outline-none"
-                        />
-                        <div className="flex items-center gap-2">
-                          <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black">
-                            Salva Evento
-                          </button>
-                          {ev && (
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteDayEvent(ev.id)}
-                              className="p-2.5 rounded-xl bg-[#19202B] text-[#9BA3B0] hover:text-[#C94A4A]"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
-                          )}
-                        </div>
-                      </form>
+  <div className="grid grid-cols-3 gap-1.5">
+    {[
+      { val: 'P', label: 'Prova (P)', activeClass: 'bg-[#4E7D96] text-[#F5F2EB]' },
+      { val: 'C', label: 'Concerto (C)', activeClass: 'bg-[#C94A4A] text-[#F5F2EB]' },
+      { val: 'X', label: 'Assenze (X)', activeClass: 'bg-[#C8A252] text-[#08090C]' },
+    ].map(opt => (
+      <button
+        type="button"
+        key={opt.val}
+        onClick={() => setDayEventForm(f => ({ ...f, type: opt.val }))}
+        className={`py-2 px-2 rounded-xl text-xs font-bold border transition ${
+          dayEventForm.type === opt.val ? opt.activeClass : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'
+        }`}
+      >
+        {opt.label}
+      </button>
+    ))}
+  </div>
+
+  <input
+    type="text"
+    placeholder="Titolo evento..."
+    value={dayEventForm.title}
+    onChange={(e) => setDayEventForm(f => ({ ...f, title: e.target.value }))}
+    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-xs text-[#F5F2EB] outline-none"
+  />
+
+  {dayEventForm.type === 'P' && (
+    <div className="space-y-2.5 bg-[#08090C]/60 p-3 rounded-xl border border-[#4E7D96]/35">
+      <div className="grid grid-cols-2 gap-2">
+        <div>
+          <label className="text-[11px] font-bold text-[#8EC0DB] block mb-1">Orario inizio</label>
+          <input
+            type="time"
+            value={dayEventForm.startTime}
+            onChange={(e) => setDayEventForm(f => ({ ...f, startTime: e.target.value }))}
+            className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F2EB] outline-none"
+          />
+        </div>
+        <div>
+          <label className="text-[11px] font-bold text-[#8EC0DB] block mb-1">Orario fine</label>
+          <input
+            type="time"
+            value={dayEventForm.endTime}
+            onChange={(e) => setDayEventForm(f => ({ ...f, endTime: e.target.value }))}
+            className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2.5 py-1.5 text-xs text-[#F5F2EB] outline-none"
+          />
+        </div>
+      </div>
+      <div>
+        <label className="text-[11px] font-bold text-[#8EC0DB] block mb-1">Sala Prove</label>
+        <input
+          type="text"
+          placeholder="Nome sala prove..."
+          value={dayEventForm.rehearsalRoom}
+          onChange={(e) => setDayEventForm(f => ({ ...f, rehearsalRoom: e.target.value }))}
+          className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-1.5 text-xs text-[#F5F2EB] outline-none"
+        />
+      </div>
+    </div>
+  )}
+
+  {dayEventForm.type === 'C' && (
+    <div className="space-y-2.5 bg-[#08090C]/60 p-3 rounded-xl border border-[#C94A4A]/35">
+      <div>
+        <label className="text-[11px] font-bold text-[#E88D8D] block mb-1">Luogo</label>
+        <input
+          type="text"
+          placeholder="Locale o luogo concerto..."
+          value={dayEventForm.venue}
+          onChange={(e) => setDayEventForm(f => ({ ...f, venue: e.target.value }))}
+          className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-1.5 text-xs text-[#F5F2EB] outline-none"
+        />
+      </div>
+      <div className="grid grid-cols-3 gap-1.5">
+        <div>
+          <label className="text-[10px] font-bold text-[#E88D8D] block mb-1">Soundcheck</label>
+          <input
+            type="time"
+            value={dayEventForm.soundcheckTime}
+            onChange={(e) => setDayEventForm(f => ({ ...f, soundcheckTime: e.target.value }))}
+            className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2 py-1.5 text-xs text-[#F5F2EB] outline-none"
+          />
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-[#E88D8D] block mb-1">Inizio live</label>
+          <input
+            type="time"
+            value={dayEventForm.startTime}
+            onChange={(e) => setDayEventForm(f => ({ ...f, startTime: e.target.value }))}
+            className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2 py-1.5 text-xs text-[#F5F2EB] outline-none"
+          />
+        </div>
+        <div>
+          <label className="text-[10px] font-bold text-[#E88D8D] block mb-1">Fine live</label>
+          <input
+            type="time"
+            value={dayEventForm.endTime}
+            onChange={(e) => setDayEventForm(f => ({ ...f, endTime: e.target.value }))}
+            className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2 py-1.5 text-xs text-[#F5F2EB] outline-none"
+          />
+        </div>
+      </div>
+    </div>
+  )}
+
+  <div className="flex items-center gap-2">
+    <button type="submit" className="flex-1 py-2.5 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black">
+      Salva Evento
+    </button>
+    {ev && (
+      <button
+        type="button"
+        onClick={() => handleDeleteDayEvent(ev.id)}
+        className="p-2.5 rounded-xl bg-[#19202B] text-[#9BA3B0] hover:text-[#C94A4A]"
+      >
+        <Trash2 className="w-4 h-4" />
+      </button>
+    )}
+  </div>
+</form>
                     </div>
                   );
                 })()}
