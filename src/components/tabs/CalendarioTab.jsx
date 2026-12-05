@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Calendar as CalendarIcon,
   ChevronLeft,
@@ -12,6 +12,33 @@ import {
 } from 'lucide-react';
 import { BAND_MEMBERS } from '../../constants/band';
 
+const getTodayLocalStr = () => {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const findClosestRehearsalOrConcertDate = (events, todayStr) => {
+  const validEvents = (events || []).filter(
+    ev => (ev.type === 'P' || ev.type === 'C') && Boolean(ev.date)
+  );
+  if (validEvents.length === 0) return todayStr;
+
+  const upcoming = validEvents
+    .filter(ev => ev.date >= todayStr)
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  if (upcoming.length > 0) return upcoming[0].date;
+
+  const past = validEvents
+    .filter(ev => ev.date < todayStr)
+    .sort((a, b) => b.date.localeCompare(a.date));
+
+  return past[0].date;
+};
+
 export default function CalendarioTab({
   user,
   activeMember,
@@ -21,9 +48,18 @@ export default function CalendarioTab({
   handleSaveDayEvent,
   handleDeleteDayEvent
 }) {
-  const [calYear, setCalYear] = useState(2026);
-  const [calMonth, setCalMonth] = useState(11);
-  const [selectedDayStr, setSelectedDayStr] = useState('2026-12-19');
+  const todayStr = useMemo(() => getTodayLocalStr(), []);
+  const initialDateStr = useMemo(
+    () => findClosestRehearsalOrConcertDate(calendarEvents, todayStr),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    []
+  );
+
+  const [calYear, setCalYear] = useState(() => Number(initialDateStr.slice(0, 4)));
+  const [calMonth, setCalMonth] = useState(() => Number(initialDateStr.slice(5, 7)) - 1);
+  const [selectedDayStr, setSelectedDayStr] = useState(initialDateStr);
+  const hasUserPickedDayRef = useRef(false);
+
   const [isEditingDayEvent, setIsEditingDayEvent] = useState(false);
   const [dayEventForm, setDayEventForm] = useState({
     type: 'P',
@@ -36,6 +72,14 @@ export default function CalendarioTab({
     notes: '',
     notifyEnabled: false
   });
+
+  useEffect(() => {
+    if (hasUserPickedDayRef.current || calendarEvents.length === 0) return;
+    const closestDate = findClosestRehearsalOrConcertDate(calendarEvents, todayStr);
+    setSelectedDayStr(closestDate);
+    setCalYear(Number(closestDate.slice(0, 4)));
+    setCalMonth(Number(closestDate.slice(5, 7)) - 1);
+  }, [calendarEvents, todayStr]);
 
   const selectedDayEvents = useMemo(
     () => calendarEvents.filter(ev => ev.date === selectedDayStr),
@@ -146,26 +190,37 @@ export default function CalendarioTab({
                   <button
                     key={dateStr}
                     onClick={() => {
+                      hasUserPickedDayRef.current = true;
                       setSelectedDayStr(dateStr);
                       setIsEditingDayEvent(false);
                     }}
                     className={`h-24 md:h-28 rounded-xl p-1.5 border text-left flex flex-col justify-between transition relative overflow-hidden ${
                       isSelected
-                        ? 'ring-2 ring-[#C8A252] border-[#C8A252] bg-[#1D2430]'
+                        ? ev?.type === 'C'
+                          ? 'ring-2 ring-[#C8A252] border-emerald-400 bg-emerald-950/75'
+                          : 'ring-2 ring-[#C8A252] border-[#C8A252] bg-[#1D2430]'
                         : ev?.type === 'C'
-                        ? 'bg-[#3A1D24]/60 border-[#C94A4A]/60'
+                        ? 'bg-emerald-950/60 border-emerald-500/70'
                         : ev?.type === 'P'
                         ? 'bg-[#1A2E3B]/70 border-[#4E7D96]/55'
                         : 'bg-[#08090C]/75 border-[#1D2430]'
                     }`}
                   >
                     <div className="flex items-center justify-between w-full">
-                      <span className={`text-xs font-black ${isSelected ? 'text-[#C8A252]' : 'text-[#D4D8DF]'}`}>
+                      <span
+                        className={`text-xs font-black ${
+                          isSelected
+                            ? 'text-[#C8A252]'
+                            : ev?.type === 'C'
+                            ? 'text-emerald-300'
+                            : 'text-[#D4D8DF]'
+                        }`}
+                      >
                         {d}
                       </span>
                       <div className="flex items-center gap-1">
                         {ev?.notifyEnabled && <BellRing className="w-3 h-3 text-[#C8A252]" />}
-                        {ev?.type === 'C' && <span className="px-1.5 rounded bg-[#C94A4A] text-[#F5F2EB] text-[10px] font-black">C</span>}
+                        {ev?.type === 'C' && <span className="px-1.5 rounded bg-emerald-600 text-[#F5F2EB] text-[10px] font-black">C</span>}
                         {ev?.type === 'P' && <span className="px-1.5 rounded bg-[#4E7D96] text-[#F5F2EB] text-[10px] font-black">P</span>}
                       </div>
                     </div>
@@ -237,7 +292,7 @@ export default function CalendarioTab({
                     <div
                       className={`p-3.5 rounded-xl border space-y-2 ${
                         ev.type === 'C'
-                          ? 'bg-[#2A151B]/50 border-[#C94A4A]/50'
+                          ? 'bg-emerald-950/50 border-emerald-500/55'
                           : 'bg-[#182733]/60 border-[#4E7D96]/50'
                       }`}
                     >
@@ -245,7 +300,7 @@ export default function CalendarioTab({
                         <span
                           className={`px-2 py-0.5 rounded text-[10px] font-black uppercase tracking-wider ${
                             ev.type === 'C'
-                              ? 'bg-[#C94A4A] text-[#F5F2EB]'
+                              ? 'bg-emerald-600 text-[#F5F2EB]'
                               : 'bg-[#4E7D96] text-[#F5F2EB]'
                           }`}
                         >
@@ -277,7 +332,7 @@ export default function CalendarioTab({
                               📍 Luogo: {ev.venue}
                             </div>
                           )}
-                          <div className="flex flex-wrap gap-3 text-[#E88D8D] font-bold">
+                          <div className="flex flex-wrap gap-3 text-emerald-300 font-bold">
                             {ev.soundcheckTime && <span>🎛️ Soundcheck: {ev.soundcheckTime}</span>}
                             {ev.startTime && <span>🎸 Inizio: {ev.startTime}</span>}
                             {ev.endTime && <span>🏁 Fine: {ev.endTime}</span>}
@@ -400,7 +455,7 @@ export default function CalendarioTab({
                       <div className="grid grid-cols-3 gap-1.5">
                         {[
                           { val: 'P', label: 'Prova (P)', activeClass: 'bg-[#4E7D96] text-[#F5F2EB]' },
-                          { val: 'C', label: 'Concerto (C)', activeClass: 'bg-[#C94A4A] text-[#F5F2EB]' },
+                          { val: 'C', label: 'Concerto (C)', activeClass: 'bg-emerald-600 text-[#F5F2EB]' },
                           { val: 'X', label: 'Assenze (X)', activeClass: 'bg-[#C8A252] text-[#08090C]' },
                         ].map(opt => (
                           <button
@@ -460,9 +515,9 @@ export default function CalendarioTab({
                       )}
 
                       {dayEventForm.type === 'C' && (
-                        <div className="space-y-2.5 bg-[#08090C]/60 p-3 rounded-xl border border-[#C94A4A]/35">
+                        <div className="space-y-2.5 bg-[#08090C]/60 p-3 rounded-xl border border-emerald-500/35">
                           <div>
-                            <label className="text-[11px] font-bold text-[#E88D8D] block mb-1">Luogo</label>
+                            <label className="text-[11px] font-bold text-emerald-300 block mb-1">Luogo</label>
                             <input
                               type="text"
                               placeholder="Locale o luogo concerto..."
@@ -473,7 +528,7 @@ export default function CalendarioTab({
                           </div>
                           <div className="grid grid-cols-3 gap-1.5">
                             <div>
-                              <label className="text-[10px] font-bold text-[#E88D8D] block mb-1">Soundcheck</label>
+                              <label className="text-[10px] font-bold text-emerald-300 block mb-1">Soundcheck</label>
                               <input
                                 type="time"
                                 value={dayEventForm.soundcheckTime}
@@ -482,7 +537,7 @@ export default function CalendarioTab({
                               />
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-[#E88D8D] block mb-1">Inizio live</label>
+                              <label className="text-[10px] font-bold text-emerald-300 block mb-1">Inizio live</label>
                               <input
                                 type="time"
                                 value={dayEventForm.startTime}
@@ -491,7 +546,7 @@ export default function CalendarioTab({
                               />
                             </div>
                             <div>
-                              <label className="text-[10px] font-bold text-[#E88D8D] block mb-1">Fine live</label>
+                              <label className="text-[10px] font-bold text-emerald-300 block mb-1">Fine live</label>
                               <input
                                 type="time"
                                 value={dayEventForm.endTime}
