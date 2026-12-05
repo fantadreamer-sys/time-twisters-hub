@@ -1311,4 +1311,200 @@ export function App() {
             </div>
             <div className="flex justify-end gap-2">
               <button onClick={() => setIsPrintModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
-              <button onClick={() => { setIsPrintModalOpen(false); printSetlistA4({ activeSetlist, songs, printCols }); }} className="px-5 py-2.5 rounded-xl bg-[#C9
+              <button onClick={() => { setIsPrintModalOpen(false); printSetlistA4({ activeSetlist, songs, printCols }); }} className="px-5 py-2.5 rounded-xl bg-[#C94A4A] text-white text-xs font-black">
+                Stampa A4
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isNotifPanelOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex justify-end">
+          <div className="bg-[#13171F] border-l border-[#232B38] w-full max-w-md h-full flex flex-col">
+            <div className="p-4 border-b border-[#232B38] flex items-center justify-between">
+              <h3 className="font-black text-white flex items-center gap-2"><BellRing className="w-5 h-5 text-[#C8A252]" /> Notifiche</h3>
+              <div className="flex items-center gap-2">
+                {unreadNotifsCount > 0 && (
+                  <button onClick={markAllNotificationsRead} className="text-xs font-bold text-[#C8A252] flex items-center gap-1">
+                    <Check className="w-3.5 h-3.5" /> Segna lette
+                  </button>
+                )}
+                <button onClick={() => setIsNotifPanelOpen(false)}><X className="w-5 h-5" /></button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
+              {notifications.map(notif => (
+                <div
+                  key={notif.id}
+                  onClick={() => { markNotificationAsRead(notif); if (notif.targetTab) { setActiveTab(notif.targetTab); setIsNotifPanelOpen(false); } }}
+                  className="p-3.5 rounded-2xl bg-[#19202B] border border-[#232B38] cursor-pointer"
+                >
+                  <div className="text-xs font-black text-white">{notif.title}</div>
+                  <p className="text-xs text-[#D4D8DF] mt-1">{notif.message}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedPropModal && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex justify-between items-start">
+              <div>
+                <h3 className="text-lg font-black text-white">{selectedPropModal.title}</h3>
+                <p className="text-xs text-zinc-400">{selectedPropModal.artist} • Proposta da {selectedPropModal.proposedBy}</p>
+              </div>
+              <button onClick={() => setSelectedPropModal(null)}><X className="w-5 h-5" /></button>
+            </div>
+            <div className="flex gap-2">
+              {['yes', 'maybe', 'no'].map(val => (
+                <button key={val} onClick={() => handleVoteProposal(selectedPropModal, val)} className={`flex-1 py-2 rounded-xl text-xs font-black border ${(selectedPropModal.votes || {})[activeMember] === val ? 'bg-emerald-600 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-300'}`}>
+                  {val === 'yes' ? '👍 Sì' : val === 'maybe' ? '🤔 Forse' : '👎 No'}
+                </button>
+              ))}
+            </div>
+            <div className="flex justify-between pt-3 border-t border-zinc-800">
+              <button onClick={() => handleDeleteProposal(selectedPropModal)} className="px-3 py-2 rounded-xl bg-red-950 text-red-300 text-xs font-bold">Elimina</button>
+              <div className="flex gap-2">
+                {selectedPropModal.status !== 'Promossa a Repertorio' && (
+                  <button onClick={() => handlePromoteProposal(selectedPropModal)} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-black">Promuovi</button>
+                )}
+                <button onClick={() => setSelectedPropModal(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Chiudi</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {selectedConcertDetail && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-lg font-black text-white">{selectedConcertDetail.venue}</h3>
+            <p className="text-xs text-zinc-400">{new Date(`${selectedConcertDetail.date}T12:00:00`).toLocaleDateString('it-IT')}</p>
+            {selectedConcertDetail.notes && <p className="text-xs text-zinc-300 bg-zinc-950 p-3 rounded-xl">{selectedConcertDetail.notes}</p>}
+            <div className="flex justify-end"><button onClick={() => setSelectedConcertDetail(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Chiudi</button></div>
+          </div>
+        </div>
+      )}
+
+      {activeMember === 'Marco' && isResetConfirmOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-amber-500/50 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex items-center gap-2 text-amber-400 font-black"><AlertTriangle className="w-5 h-5" /> Ripristinare i dati iniziali?</div>
+            <p className="text-xs text-zinc-300">Attenzione: sovrascrive i documenti con gli stessi ID presenti in initialData.js.</p>
+            <div className="flex justify-end gap-2">
+              <button onClick={() => setIsResetConfirmOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
+              <button disabled={isSeeding} onClick={() => seedInitialData(true)} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-black flex items-center gap-1.5">
+                <RefreshCw className={`w-3.5 h-3.5 ${isSeeding ? 'animate-spin' : ''}`} /> Ripristina
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {isSongModalOpen && editingSong && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="text-lg font-black text-white">{editingSong.id ? 'Modifica Brano' : 'Nuovo Brano'}</h3>
+            <form onSubmit={handleSaveSong} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <input required placeholder="Titolo *" value={editingSong.title} onChange={e => setEditingSong({ ...editingSong, title: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+                <input required placeholder="Artista *" value={editingSong.artist} onChange={e => setEditingSong({ ...editingSong, artist: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+              </div>
+              <div className="grid grid-cols-4 gap-2">
+                <select value={editingSong.type} onChange={e => setEditingSong({ ...editingSong, type: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-sm text-white">
+                  <option value="V">V</option><option value="M">M</option><option value="L">L</option><option value="">-</option>
+                </select>
+                <input type="number" placeholder="BPM" value={editingSong.bpm} onChange={e => setEditingSong({ ...editingSong, bpm: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+                <input placeholder="Ton" value={editingSong.key} onChange={e => setEditingSong({ ...editingSong, key: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+                <input placeholder="Accordi" value={editingSong.chords} onChange={e => setEditingSong({ ...editingSong, chords: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+              </div>
+              <input placeholder="FX Voce" value={editingSong.vocalFx} onChange={e => setEditingSong({ ...editingSong, vocalFx: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setIsSongModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-black">Salva</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isPropModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-lg font-black text-white">Nuova Proposta ({activeMember})</h3>
+            <form onSubmit={handleAddProposal} className="space-y-3">
+              <input required placeholder="Titolo *" value={newProp.title} onChange={e => setNewProp({ ...newProp, title: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+              <input placeholder="Artista" value={newProp.artist} onChange={e => setNewProp({ ...newProp, artist: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setIsPropModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-amber-600 text-white text-xs font-black">Inserisci</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isNewSetlistModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-lg font-black text-white">Nuova Scaletta</h3>
+            <form onSubmit={handleCreateSetlist} className="space-y-3">
+              <input required placeholder="Nome scaletta *" value={newSetlistForm.name} onChange={e => setNewSetlistForm({ ...newSetlistForm, name: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setIsNewSetlistModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-black">Crea</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isConcertModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <h3 className="text-lg font-black text-white">Nuovo Concerto</h3>
+            <form onSubmit={handleAddConcert} className="space-y-3">
+              <div className="grid grid-cols-2 gap-3">
+                <input required type="date" value={newConcert.date} onChange={e => setNewConcert({ ...newConcert, date: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+                <input required placeholder="Locale *" value={newConcert.venue} onChange={e => setNewConcert({ ...newConcert, venue: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setIsConcertModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-black">Salva</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isFinanceModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
+            <h3 className="text-lg font-black text-white">Nuovo Movimento Cassa</h3>
+            <form onSubmit={handleAddFinance} className="space-y-3">
+              <div className="grid grid-cols-2 gap-2">
+                <button type="button" onClick={() => setNewFinance({ ...newFinance, type: 'in', category: 'Cachet Live' })} className={`py-2 rounded-xl text-xs font-black border ${newFinance.type === 'in' ? 'bg-[#4E7D96] text-white' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'}`}>+ ENTRATA</button>
+                <button type="button" onClick={() => setNewFinance({ ...newFinance, type: 'out', category: 'Noleggio' })} className={`py-2 rounded-xl text-xs font-black border ${newFinance.type === 'out' ? 'bg-[#C94A4A] text-white' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'}`}>- USCITA</button>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <input required type="date" value={newFinance.date} onChange={e => setNewFinance({ ...newFinance, date: e.target.value })} className="bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white" />
+                <input required type="number" step="0.01" placeholder="Importo €" value={newFinance.amount} onChange={e => setNewFinance({ ...newFinance, amount: e.target.value })} className="bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white" />
+              </div>
+              <input required placeholder="Descrizione *" value={newFinance.description} onChange={e => setNewFinance({ ...newFinance, description: e.target.value })} className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white" />
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setIsFinanceModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-[#4E7D96] text-white text-xs font-black">Registra</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default App;
