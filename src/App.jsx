@@ -101,11 +101,7 @@ export function App() {
   const [concertViewMode, setConcertViewMode] = useState('grid');
   const [selectedConcertDetail, setSelectedConcertDetail] = useState(null);
   const [isConcertModalOpen, setIsConcertModalOpen] = useState(false);
-  const [newConcert, setNewConcert] = useState({
-    date: '', venue: '', city: 'Firenze', status: 'Prossimo', cachet: 200,
-    soundcheckTime: '', startTime: '', endTime: '',
-    lineup: BAND_MEMBERS.map(m => m.id), notes: ''
-  });
+  const [editingConcert, setEditingConcert] = useState(null);
 
   const [financeYearFilter, setFinanceYearFilter] = useState('ALL');
   const [isFinanceModalOpen, setIsFinanceModalOpen] = useState(false);
@@ -466,30 +462,135 @@ export function App() {
   };
 
   // CONCERTI
-  const handleAddConcert = async (e) => {
+  const openNewConcertModal = () => {
+    setEditingConcert({
+      venue: '',
+      date: '',
+      city: 'Firenze',
+      status: 'Prossimo',
+      cachet: 200,
+      soundcheckTime: '',
+      startTime: '',
+      endTime: '',
+      lineup: BAND_MEMBERS.map(m => m.id),
+      notes: ''
+    });
+    setIsConcertModalOpen(true);
+  };
+
+  const openEditConcertModal = (concert) => {
+    setEditingConcert({
+      ...concert,
+      venue: concert.venue || '',
+      date: concert.date || '',
+      city: concert.city || '',
+      status: concert.status || 'Prossimo',
+      cachet: concert.cachet ?? 200,
+      soundcheckTime: concert.soundcheckTime || '',
+      startTime: concert.startTime || '',
+      endTime: concert.endTime || '',
+      lineup: Array.isArray(concert.lineup) ? concert.lineup : BAND_MEMBERS.map(m => m.id),
+      notes: concert.notes || ''
+    });
+    setIsConcertModalOpen(true);
+  };
+
+  const handleSaveConcert = async (e) => {
     e.preventDefault();
-    if (!user || !newConcert.venue.trim() || !newConcert.date) return;
-    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}concerts`), {
-      ...newConcert, cachet: Number(newConcert.cachet) || 0
-    });
-    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`), {
-      date: newConcert.date, type: 'C', title: `Concerto ${newConcert.venue}`, venue: newConcert.venue,
-      soundcheckTime: newConcert.soundcheckTime || '', startTime: newConcert.startTime || '', endTime: newConcert.endTime || '',
-      unavailable: BAND_MEMBERS.map(m => m.id).filter(id => !newConcert.lineup.includes(id)),
-      notes: newConcert.notes || '', notifyEnabled: true
-    });
-    await broadcastNotification({
-      type: 'concert',
-      title: `Nuovo Concerto: ${newConcert.venue}`,
-      message: `Data: ${new Date(`${newConcert.date}T12:00:00`).toLocaleDateString('it-IT')} — Inserito da ${activeMember}.`,
-      targetTab: 'concerti'
-    });
+    if (!user || !editingConcert?.venue?.trim() || !editingConcert?.date) return;
+
+    const payload = {
+      venue: editingConcert.venue.trim(),
+      date: editingConcert.date,
+      city: editingConcert.city.trim(),
+      status: editingConcert.status || 'Prossimo',
+      cachet: Number(editingConcert.cachet) || 0,
+      soundcheckTime: editingConcert.soundcheckTime || '',
+      startTime: editingConcert.startTime || '',
+      endTime: editingConcert.endTime || '',
+      lineup: Array.isArray(editingConcert.lineup) ? editingConcert.lineup : BAND_MEMBERS.map(m => m.id),
+      notes: editingConcert.notes || ''
+    };
+
+    if (editingConcert.id) {
+      const oldConcert = concerts.find(c => c.id === editingConcert.id);
+      await updateDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}concerts`, editingConcert.id),
+        payload
+      );
+
+      // Aggiorna anche l'eventuale evento collegato sul Calendario
+      const linkedCal = calendarEvents.find(
+        ev => ev.type === 'C' && (
+          ev.concertId === editingConcert.id ||
+          (oldConcert && ev.date === oldConcert.date && (ev.venue === oldConcert.venue || ev.title === `Concerto ${oldConcert.venue}`))
+        )
+      );
+      if (linkedCal) {
+        await updateDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`, linkedCal.id),
+          {
+            date: payload.date,
+            title: `Concerto ${payload.venue}`,
+            venue: payload.venue,
+            notes: payload.notes
+          }
+        );
+      }
+
+      if (selectedConcertDetail?.id === editingConcert.id) {
+        setSelectedConcertDetail({ id: editingConcert.id, ...payload });
+      }
+      showToast(`Concerto "${payload.venue}" aggiornato!`);
+    } else {
+      const createdRef = await addDoc(
+        collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}concerts`),
+        payload
+      );
+      await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`), {
+        concertId: createdRef.id,
+        date: payload.date,
+        type: 'C',
+        title: `Concerto ${payload.venue}`,
+        venue: payload.venue,
+        soundcheckTime: payload.soundcheckTime,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        unavailable: BAND_MEMBERS.map(m => m.id).filter(id => !payload.lineup.includes(id)),
+        notes: payload.notes,
+        notifyEnabled: true
+      });
+      await broadcastNotification({
+        type: 'concert',
+        title: `Nuovo Concerto: ${payload.venue}`,
+        message: `Data: ${new Date(`${payload.date}T12:00:00`).toLocaleDateString('it-IT')}${payload.city ? ` (${payload.city})` : ''} — Inserito da ${activeMember}.`,
+        targetTab: 'concerti'
+      });
+      showToast('Concerto aggiunto e sincronizzato con il Calendario!');
+    }
+
     setIsConcertModalOpen(false);
-    setNewConcert({
-      date: '', venue: '', city: 'Firenze', status: 'Prossimo', cachet: 200,
-      soundcheckTime: '', startTime: '', endTime: '', lineup: BAND_MEMBERS.map(m => m.id), notes: ''
-    });
-    showToast('Concerto aggiunto e sincronizzato con il Calendario!');
+    setEditingConcert(null);
+  };
+
+  const handleDeleteConcert = async (concert) => {
+    if (!user || !concert?.id) return;
+    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}concerts`, concert.id));
+
+    const linkedCal = calendarEvents.find(
+      ev => ev.type === 'C' && (
+        ev.concertId === concert.id ||
+        (ev.date === concert.date && (ev.venue === concert.venue || ev.title === `Concerto ${concert.venue}`))
+      )
+    );
+    if (linkedCal) {
+      await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`, linkedCal.id));
+    }
+
+    if (selectedConcertDetail?.id === concert.id) {
+      setSelectedConcertDetail(null);
+    }
+    showToast(`Concerto "${concert.venue}" eliminato`, 'info');
   };
 
   // CALENDARIO HANDLERS
@@ -1288,7 +1389,7 @@ export function App() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => setIsConcertModalOpen(true)}
+                  onClick={openNewConcertModal}
                   className="px-4 py-2 rounded-xl bg-[#4E7D96] text-white text-xs font-bold flex items-center gap-1.5"
                 >
                   <Plus className="w-4 h-4" /> Nuovo Concerto
@@ -1314,20 +1415,33 @@ export function App() {
                         {new Date(`${concert.date}T12:00:00`).toLocaleDateString('it-IT')}
                       </span>
                       <span className="font-black text-sm text-white truncate">{concert.venue}</span>
-                      <span className="text-xs text-[#9BA3B0] flex items-center gap-1 truncate">
-                        <MapPin className="w-3.5 h-3.5 text-[#C94A4A] shrink-0" /> {concert.city}
-                      </span>
-                    </div>
-
-                    <div className="flex items-center gap-2.5 pl-9 sm:pl-0 shrink-0">
-                      {concert.cachet !== undefined && concert.cachet !== null && (
-                        <span className="text-xs font-bold text-[#8EC0DB] bg-[#4E7D96]/15 px-2.5 py-0.5 rounded-lg">
-                          € {Number(concert.cachet).toLocaleString('it-IT')}
+                      {concert.city && (
+                        <span className="text-xs text-[#9BA3B0] flex items-center gap-1 truncate">
+                          <MapPin className="w-3.5 h-3.5 text-[#C94A4A] shrink-0" /> {concert.city}
                         </span>
                       )}
+                    </div>
+
+                    <div className="flex items-center gap-2 pl-9 sm:pl-0 shrink-0">
                       <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-lg bg-[#19202B] text-[#D4D8DF] border border-[#232B38]">
                         {concert.status}
                       </span>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); openEditConcertModal(concert); }}
+                        title="Modifica concerto"
+                        className="p-1.5 rounded-lg text-[#9BA3B0] hover:text-white hover:bg-[#232C3B] transition"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteConcert(concert); }}
+                        title="Elimina concerto"
+                        className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A] hover:bg-[#3A1D24]/40 transition"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
                     </div>
                   </div>
                 ))}
@@ -1338,18 +1452,41 @@ export function App() {
                   <div
                     key={concert.id}
                     onClick={() => setSelectedConcertDetail(concert)}
-                    className="rounded-2xl p-5 bg-[#13171F] border border-[#232B38] cursor-pointer hover:border-[#4E7D96] transition"
+                    className="rounded-2xl p-5 bg-[#13171F] border border-[#232B38] cursor-pointer hover:border-[#4E7D96] transition flex items-start justify-between gap-3"
                   >
-                    <div className="flex justify-between items-center">
-                      <span className="text-xs font-bold text-[#C8A252]">
-                        {new Date(`${concert.date}T12:00:00`).toLocaleDateString('it-IT')}
-                      </span>
-                      <span className="text-xs font-black uppercase text-[#9BA3B0]">{concert.status}</span>
+                    <div>
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xs font-bold text-[#C8A252]">
+                          {new Date(`${concert.date}T12:00:00`).toLocaleDateString('it-IT')}
+                        </span>
+                        <span className="text-[11px] font-black uppercase text-[#9BA3B0]">• {concert.status}</span>
+                      </div>
+                      <h3 className="text-lg font-black text-white mt-1">{concert.venue}</h3>
+                      {concert.city && (
+                        <p className="text-xs text-[#9BA3B0] flex items-center gap-1 mt-0.5">
+                          <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {concert.city}
+                        </p>
+                      )}
                     </div>
-                    <h3 className="text-lg font-black text-white mt-1">{concert.venue}</h3>
-                    <p className="text-xs text-[#9BA3B0] flex items-center gap-1 mt-0.5">
-                      <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {concert.city}
-                    </p>
+
+                    <div className="flex items-center gap-1 shrink-0">
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); openEditConcertModal(concert); }}
+                        title="Modifica concerto"
+                        className="p-1.5 rounded-lg text-[#9BA3B0] hover:text-white hover:bg-[#19202B] transition"
+                      >
+                        <Edit3 className="w-4 h-4" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={(e) => { e.stopPropagation(); handleDeleteConcert(concert); }}
+                        title="Elimina concerto"
+                        className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A] hover:bg-[#3A1D24]/40 transition"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1537,11 +1674,61 @@ export function App() {
 
       {selectedConcertDetail && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-black text-white">{selectedConcertDetail.venue}</h3>
-            <p className="text-xs text-zinc-400">{new Date(`${selectedConcertDetail.date}T12:00:00`).toLocaleDateString('it-IT')}</p>
-            {selectedConcertDetail.notes && <p className="text-xs text-zinc-300 bg-zinc-950 p-3 rounded-xl">{selectedConcertDetail.notes}</p>}
-            <div className="flex justify-end"><button onClick={() => setSelectedConcertDetail(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Chiudi</button></div>
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
+            <div className="flex justify-between items-start gap-2">
+              <div>
+                <span className="text-xs font-bold text-[#C8A252]">
+                  {new Date(`${selectedConcertDetail.date}T12:00:00`).toLocaleDateString('it-IT', {
+                    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                  })}
+                </span>
+                <h3 className="text-xl font-black text-white mt-0.5">{selectedConcertDetail.venue}</h3>
+                {selectedConcertDetail.city && (
+                  <p className="text-xs text-[#9BA3B0] flex items-center gap-1 mt-1">
+                    <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {selectedConcertDetail.city}
+                  </p>
+                )}
+              </div>
+              <button onClick={() => setSelectedConcertDetail(null)} className="text-[#9BA3B0] hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {selectedConcertDetail.notes && (
+              <p className="text-xs text-[#D4D8DF] bg-[#08090C] border border-[#232B38] p-3 rounded-xl">
+                {selectedConcertDetail.notes}
+              </p>
+            )}
+
+            <div className="flex items-center justify-between pt-3 border-t border-[#1D2430]">
+              <button
+                type="button"
+                onClick={() => handleDeleteConcert(selectedConcertDetail)}
+                className="px-3.5 py-2 rounded-xl bg-[#3A1D24] hover:bg-[#C94A4A] text-[#F0A3A3] hover:text-white text-xs font-bold flex items-center gap-1.5 transition"
+              >
+                <Trash2 className="w-3.5 h-3.5" /> Elimina
+              </button>
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = selectedConcertDetail;
+                    setSelectedConcertDetail(null);
+                    openEditConcertModal(target);
+                  }}
+                  className="px-4 py-2 rounded-xl bg-[#4E7D96] hover:bg-[#5E91AC] text-white text-xs font-black flex items-center gap-1.5 transition"
+                >
+                  <Edit3 className="w-3.5 h-3.5" /> Modifica
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedConcertDetail(null)}
+                  className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
+                >
+                  Chiudi
+                </button>
+              </div>
+            </div>
           </div>
         </div>
       )}
@@ -1752,18 +1939,96 @@ export function App() {
         </div>
       )}
 
-      {isConcertModalOpen && (
+      {isConcertModalOpen && editingConcert && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-6 space-y-4">
-            <h3 className="text-lg font-black text-white">Nuovo Concerto</h3>
-            <form onSubmit={handleAddConcert} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <input required type="date" value={newConcert.date} onChange={e => setNewConcert({ ...newConcert, date: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
-                <input required placeholder="Locale *" value={newConcert.venue} onChange={e => setNewConcert({ ...newConcert, venue: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-lg w-full p-6 space-y-4">
+            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
+              <h3 className="text-lg font-black text-white">
+                {editingConcert.id ? 'Modifica Concerto' : 'Nuovo Concerto'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => { setIsConcertModalOpen(false); setEditingConcert(null); }}
+                className="text-[#9BA3B0] hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveConcert} className="space-y-3.5">
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Concerto *</label>
+                <input
+                  required
+                  placeholder="Nome concerto / locale *"
+                  value={editingConcert.venue}
+                  onChange={e => setEditingConcert({ ...editingConcert, venue: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                />
               </div>
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setIsConcertModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-black">Salva</button>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Data *</label>
+                  <input
+                    required
+                    type="date"
+                    value={editingConcert.date}
+                    onChange={e => setEditingConcert({ ...editingConcert, date: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Località *</label>
+                  <input
+                    required
+                    placeholder="Località *"
+                    value={editingConcert.city}
+                    onChange={e => setEditingConcert({ ...editingConcert, city: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Stato</label>
+                  <select
+                    value={editingConcert.status}
+                    onChange={e => setEditingConcert({ ...editingConcert, status: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  >
+                    <option value="Prossimo">Prossimo</option>
+                    <option value="Confermato">Confermato</option>
+                    <option value="In trattativa">In trattativa</option>
+                    <option value="Effettuato">Effettuato</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note</label>
+                  <input
+                    placeholder="Note opzionali..."
+                    value={editingConcert.notes}
+                    onChange={e => setEditingConcert({ ...editingConcert, notes: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
+                <button
+                  type="button"
+                  onClick={() => { setIsConcertModalOpen(false); setEditingConcert(null); }}
+                  className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
+                >
+                  Annulla
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-[#C94A4A] text-white text-xs font-black"
+                >
+                  Salva
+                </button>
               </div>
             </form>
           </div>
