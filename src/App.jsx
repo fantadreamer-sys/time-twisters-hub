@@ -281,6 +281,11 @@ export function App() {
       const matchSearch =
         (s.title || '').toLowerCase().includes(q) ||
         (s.artist || '').toLowerCase().includes(q) ||
+        (s.key && s.key.toLowerCase().includes(q)) ||
+        (s.chords && s.chords.toLowerCase().includes(q)) ||
+        (s.fxMarco && s.fxMarco.toLowerCase().includes(q)) ||
+        (s.fxTotta && s.fxTotta.toLowerCase().includes(q)) ||
+        (s.fxPippo && s.fxPippo.toLowerCase().includes(q)) ||
         (s.vocalFx && s.vocalFx.toLowerCase().includes(q)) ||
         (s.notes && s.notes.toLowerCase().includes(q));
       if (!matchSearch) return false;
@@ -296,21 +301,48 @@ export function App() {
 
   const openNewSongModal = () => {
     setEditingSong({
-      title: '', artist: '', type: 'V', bpm: '', key: '', chords: '',
-      bass2: false, acoustic: false, totta: false, vocalFx: 'Echo', notes: ''
+      title: '',
+      artist: '',
+      type: 'V',
+      key: '',
+      chords: '',
+      bpm: '',
+      bass2: false,
+      acoustic: false,
+      totta: false,
+      fxMarco: '',
+      fxTotta: '',
+      fxPippo: '',
+      notes: ''
     });
     setIsSongModalOpen(true);
   };
 
   const openEditSongModal = (song) => {
-    setEditingSong({ ...song, bpm: song.bpm || '' });
+    setEditingSong({
+      ...song,
+      bpm: song.bpm || '',
+      key: song.key || '',
+      chords: song.chords || '',
+      bass2: Boolean(song.bass2),
+      acoustic: Boolean(song.acoustic),
+      totta: Boolean(song.totta),
+      fxMarco: song.fxMarco ?? song.vocalFx ?? '',
+      fxTotta: song.fxTotta || '',
+      fxPippo: song.fxPippo || '',
+      notes: song.notes || ''
+    });
     setIsSongModalOpen(true);
   };
 
   const handleSaveSong = async (e) => {
     e.preventDefault();
     if (!user || !editingSong.title.trim()) return;
-    const payload = { ...editingSong, bpm: editingSong.bpm ? Number(editingSong.bpm) : null };
+    const payload = {
+      ...editingSong,
+      bpm: editingSong.bpm ? Number(editingSong.bpm) : null,
+      vocalFx: editingSong.fxMarco || ''
+    };
     if (editingSong.id) {
       await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}songs`, editingSong.id), payload);
       showToast(`Brano "${payload.title}" aggiornato!`);
@@ -368,7 +400,8 @@ export function App() {
     if (!user) return;
     await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}songs`), {
       title: prop.title, artist: prop.artist || '', type: 'V', bpm: null, key: prop.key || '',
-      chords: prop.key || '', bass2: false, acoustic: false, totta: false, vocalFx: 'Echo',
+      chords: prop.key || '', bass2: false, acoustic: false, totta: false,
+      fxMarco: 'Echo', fxTotta: '', fxPippo: '', vocalFx: 'Echo',
       notes: `Promossa dalle proposte (proposta da ${prop.proposedBy})`
     });
     await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`, prop.id), {
@@ -668,7 +701,7 @@ export function App() {
             if (!song) return null;
             const prevItem = idx > 0 ? activeSetlist.items[idx - 1] : null;
             const showEncoreDivider = item.isEncore && (!prevItem || !prevItem.isEncore);
-            const effectiveFx = item.customFx || song.vocalFx;
+            const fxMarcoVal = item.customFx || song.fxMarco || song.vocalFx;
 
             return (
               <React.Fragment key={`${item.songId}_${idx}`}>
@@ -704,6 +737,7 @@ export function App() {
                         <p className="text-base md:text-lg text-[#9BA3B0] font-semibold mt-1">
                           {song.artist}
                           {item.stageNote && <span className="ml-3 text-[#C8A252] font-bold">— ⚡ {item.stageNote}</span>}
+                          {song.notes && <span className="ml-3 text-[#D4D8DF] font-medium">— 📝 {song.notes}</span>}
                         </p>
                       </div>
                     </div>
@@ -729,9 +763,19 @@ export function App() {
                           🎸 BASSO 2
                         </div>
                       )}
-                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Marco' || stageMemberFilter === 'Carlotta' || stageMemberFilter === 'Filippo') && effectiveFx && (
+                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Marco') && fxMarcoVal && (
                         <div className="px-3.5 py-2 rounded-xl border-2 font-black bg-[#3A1D24] border-[#C94A4A] text-[#E88D8D] text-lg">
-                          🎙️ FX: {effectiveFx}
+                          🎙️ FX Marco: {fxMarcoVal}
+                        </div>
+                      )}
+                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Carlotta') && song.fxTotta && (
+                        <div className="px-3.5 py-2 rounded-xl border-2 font-black bg-[#3A1D24] border-[#9E3337] text-[#F0A3A3] text-lg">
+                          🎙️ FX Totta: {song.fxTotta}
+                        </div>
+                      )}
+                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Filippo') && song.fxPippo && (
+                        <div className="px-3.5 py-2 rounded-xl border-2 font-black bg-[#182934] border-[#6594AD] text-[#9AD0EC] text-lg">
+                          🎙️ FX Pippo: {song.fxPippo}
                         </div>
                       )}
                     </div>
@@ -971,7 +1015,7 @@ export function App() {
                 <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Cerca canzone, artista, FX voce..."
+                  placeholder="Cerca canzone, artista, tonalità, accordi, FX, note..."
                   value={songSearch}
                   onChange={(e) => setSongSearch(e.target.value)}
                   className="w-full bg-[#13171F] border border-[#232B38] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F2EB] outline-none"
@@ -980,11 +1024,11 @@ export function App() {
               <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
                 {[
                   { id: 'ALL', label: `Tutte (${songs.length})` },
-                  { id: 'V', label: 'Veloci' },
-                  { id: 'M', label: 'Medie' },
-                  { id: 'L', label: 'Lente' },
+                  { id: 'V', label: 'Veloci (V)' },
+                  { id: 'M', label: 'Medie (M)' },
+                  { id: 'L', label: 'Lente (L)' },
                   { id: 'BASSO2', label: 'Basso 2' },
-                  { id: 'ACUSTICA', label: 'Acustica' },
+                  { id: 'ACUSTICA', label: 'Chitarra Acustica' },
                   { id: 'TOTTA', label: 'Voce Totta' },
                 ].map(f => (
                   <button
@@ -1004,10 +1048,13 @@ export function App() {
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
                 {filteredSongs.map((song, idx) => (
                   <div key={song.id} onClick={() => openEditSongModal(song)} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] cursor-pointer">
-                    <div className="flex items-baseline gap-3 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
                       <span className="text-xs font-bold text-[#697485] w-6 text-right">{idx + 1}.</span>
+                      <TypeBadge type={song.type} />
                       <span className="font-black text-sm text-[#F5F2EB] truncate">{song.title}</span>
                       <span className="text-xs text-[#9BA3B0] truncate">— {song.artist}</span>
+                      {song.key && <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#C8A252]/15 text-[#DFBE75]">{song.key}</span>}
+                      {song.bpm && <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#4E7D96]/15 text-[#8EC0DB]">{song.bpm} BPM</span>}
                     </div>
                     <Edit3 className="w-4 h-4 text-[#9BA3B0] shrink-0" />
                   </div>
@@ -1034,8 +1081,14 @@ export function App() {
                       <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-bold">
                         {song.bpm && <span className="px-2 py-0.5 rounded bg-[#4E7D96]/20 text-[#8EC0DB]">{song.bpm} BPM</span>}
                         {song.key && <span className="px-2 py-0.5 rounded bg-[#C8A252]/20 text-[#DFBE75]">Ton: {song.key}</span>}
-                        {song.vocalFx && <span className="px-2 py-0.5 rounded bg-[#C94A4A]/20 text-[#E88D8D]">{song.vocalFx}</span>}
+                        {song.chords && <span className="px-2 py-0.5 rounded bg-[#19202B] text-[#E6C77E]">Acc: {song.chords}</span>}
+                        {song.bass2 && <span className="px-2 py-0.5 rounded bg-[#33566B]/30 text-[#8EC0DB]">Basso 2</span>}
+                        {song.acoustic && <span className="px-2 py-0.5 rounded bg-[#A88234]/30 text-[#E6C77E]">Acustica</span>}
+                        {(song.fxMarco || song.vocalFx) && <span className="px-2 py-0.5 rounded bg-[#C94A4A]/20 text-[#E88D8D]">FX Marco: {song.fxMarco || song.vocalFx}</span>}
+                        {song.fxTotta && <span className="px-2 py-0.5 rounded bg-[#9E3337]/25 text-[#F0A3A3]">FX Totta: {song.fxTotta}</span>}
+                        {song.fxPippo && <span className="px-2 py-0.5 rounded bg-[#6594AD]/20 text-[#9AD0EC]">FX Pippo: {song.fxPippo}</span>}
                       </div>
+                      {song.notes && <p className="mt-2 text-xs text-[#9BA3B0] line-clamp-2">{song.notes}</p>}
                     </div>
                     {quickAddSong === song.id ? (
                       <select
@@ -1406,26 +1459,159 @@ export function App() {
       )}
 
       {isSongModalOpen && editingSong && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-lg w-full p-6 space-y-4">
-            <h3 className="text-lg font-black text-white">{editingSong.id ? 'Modifica Brano' : 'Nuovo Brano'}</h3>
-            <form onSubmit={handleSaveSong} className="space-y-3">
-              <div className="grid grid-cols-2 gap-3">
-                <input required placeholder="Titolo *" value={editingSong.title} onChange={e => setEditingSong({ ...editingSong, title: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
-                <input required placeholder="Artista *" value={editingSong.artist} onChange={e => setEditingSong({ ...editingSong, artist: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-xl w-full p-6 space-y-4 my-auto">
+            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
+              <h3 className="text-lg font-black text-white">
+                {editingSong.id ? 'Modifica Brano' : 'Nuovo Brano'}
+              </h3>
+              <button type="button" onClick={() => setIsSongModalOpen(false)} className="text-[#9BA3B0] hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveSong} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Titolo *</label>
+                  <input
+                    required
+                    placeholder="Titolo *"
+                    value={editingSong.title}
+                    onChange={e => setEditingSong({ ...editingSong, title: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Artista *</label>
+                  <input
+                    required
+                    placeholder="Artista *"
+                    value={editingSong.artist}
+                    onChange={e => setEditingSong({ ...editingSong, artist: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
               </div>
-              <div className="grid grid-cols-4 gap-2">
-                <select value={editingSong.type} onChange={e => setEditingSong({ ...editingSong, type: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-2 py-2 text-sm text-white">
-                  <option value="V">V</option><option value="M">M</option><option value="L">L</option><option value="">-</option>
-                </select>
-                <input type="number" placeholder="BPM" value={editingSong.bpm} onChange={e => setEditingSong({ ...editingSong, bpm: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
-                <input placeholder="Ton" value={editingSong.key} onChange={e => setEditingSong({ ...editingSong, key: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
-                <input placeholder="Accordi" value={editingSong.chords} onChange={e => setEditingSong({ ...editingSong, chords: e.target.value })} className="bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Tipo</label>
+                  <select
+                    value={editingSong.type}
+                    onChange={e => setEditingSong({ ...editingSong, type: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2.5 py-2 text-sm text-white"
+                  >
+                    <option value="V">V = Veloce</option>
+                    <option value="M">M = Media</option>
+                    <option value="L">L = Lenta</option>
+                    <option value="">- Nessuno</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Tonalità</label>
+                  <input
+                    placeholder="Tonalità"
+                    value={editingSong.key}
+                    onChange={e => setEditingSong({ ...editingSong, key: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Accordi Eseguiti</label>
+                  <input
+                    placeholder="Accordi Eseguiti"
+                    value={editingSong.chords}
+                    onChange={e => setEditingSong({ ...editingSong, chords: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Bpm</label>
+                  <input
+                    type="number"
+                    placeholder="BPM"
+                    value={editingSong.bpm}
+                    onChange={e => setEditingSong({ ...editingSong, bpm: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
               </div>
-              <input placeholder="FX Voce" value={editingSong.vocalFx} onChange={e => setEditingSong({ ...editingSong, vocalFx: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
-              <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setIsSongModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-black">Salva</button>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
+                  <span className="text-xs font-bold text-[#8EC0DB]">🎸 Basso 2</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingSong.bass2)}
+                    onChange={e => setEditingSong({ ...editingSong, bass2: e.target.checked })}
+                    className="accent-[#4E7D96] w-4 h-4"
+                  />
+                </label>
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
+                  <span className="text-xs font-bold text-[#DFBE75]">🪕 Chitarra Acustica</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingSong.acoustic)}
+                    onChange={e => setEditingSong({ ...editingSong, acoustic: e.target.checked })}
+                    className="accent-[#C8A252] w-4 h-4"
+                  />
+                </label>
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
+                  <span className="text-xs font-bold text-[#E88D8D]">🎤 Voce Totta</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingSong.totta)}
+                    onChange={e => setEditingSong({ ...editingSong, totta: e.target.checked })}
+                    className="accent-[#C94A4A] w-4 h-4"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#E88D8D] mb-1">🎙️ FX Marco</label>
+                  <input
+                    placeholder="FX Marco"
+                    value={editingSong.fxMarco}
+                    onChange={e => setEditingSong({ ...editingSong, fxMarco: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#F0A3A3] mb-1">🎙️ FX Totta</label>
+                  <input
+                    placeholder="FX Totta"
+                    value={editingSong.fxTotta}
+                    onChange={e => setEditingSong({ ...editingSong, fxTotta: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9AD0EC] mb-1">🎙️ FX Pippo</label>
+                  <input
+                    placeholder="FX Pippo"
+                    value={editingSong.fxPippo}
+                    onChange={e => setEditingSong({ ...editingSong, fxPippo: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note</label>
+                <textarea
+                  rows={3}
+                  placeholder="Note"
+                  value={editingSong.notes}
+                  onChange={e => setEditingSong({ ...editingSong, notes: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
+                <button type="button" onClick={() => setIsSongModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-[#C94A4A] text-white text-xs font-black">Salva</button>
               </div>
             </form>
           </div>
