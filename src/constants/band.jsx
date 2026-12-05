@@ -16,7 +16,7 @@ export const TimeTwistersEmblem = ({ className = 'w-11 h-11' }) => {
   if (!imgError) {
     return (
       <img
-        src="/../public/logo.png"
+        src="/logo.png"
         alt="Time Twisters"
         onError={() => setImgError(true)}
         className={`${className} object-contain rounded-full`}
