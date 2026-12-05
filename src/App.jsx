@@ -3339,8 +3339,8 @@ export function App() {
         </div>
       )}
 
-      {/* Reset Excel Modal */}
-      {isResetConfirmOpen && (
+       {/* 0. Confirm Reset From Excel Modal (solo Marco) */}
+      {activeMember === 'Marco' && isResetConfirmOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
           <div className="bg-zinc-900 border border-amber-500/50 rounded-2xl max-w-md w-full p-6 shadow-2xl">
             <div className="flex items-center gap-3 text-amber-400 mb-3">
