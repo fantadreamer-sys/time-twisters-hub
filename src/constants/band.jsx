@@ -10,41 +10,56 @@ export const BAND_MEMBERS = [
   { id: 'Filippo', name: 'Filippo', role: 'Cori', shortRole: 'Cori', color: 'bg-[#6594AD]', text: 'text-[#9AD0EC]' },
 ];
 
-export const TimeTwistersEmblem = ({ className = 'w-11 h-11' }) => (
-  <svg viewBox="0 0 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
-    <defs>
-      <radialGradient id="ttGlow" cx="50%" cy="50%" r="50%">
-        <stop offset="0%" stopColor="#C94A4A" stopOpacity="0.35" />
-        <stop offset="65%" stopColor="#4E7D96" stopOpacity="0.18" />
-        <stop offset="100%" stopColor="#08090C" stopOpacity="0" />
-      </radialGradient>
-      <linearGradient id="ttRing" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
-        <stop offset="0%" stopColor="#C94A4A" />
-        <stop offset="50%" stopColor="#C8A252" />
-        <stop offset="100%" stopColor="#4E7D96" />
-      </linearGradient>
-    </defs>
-    <circle cx="60" cy="60" r="56" fill="url(#ttGlow)" />
-    <circle cx="60" cy="60" r="50" fill="#0E1218" stroke="url(#ttRing)" strokeWidth="3.5" />
-    <circle cx="60" cy="60" r="41" stroke="#C8A252" strokeOpacity="0.35" strokeWidth="1.2" strokeDasharray="4 4" />
-    <path d="M36 28C45 42 75 42 84 28" stroke="#4E7D96" strokeWidth="2.5" strokeLinecap="round" />
-    <path d="M40 44C48 53 72 53 80 44" stroke="#C8A252" strokeWidth="2.5" strokeLinecap="round" />
-    <path d="M46 74C52 67 68 67 74 74" stroke="#C8A252" strokeWidth="2.5" strokeLinecap="round" />
-    <path d="M36 92C45 78 75 78 84 92" stroke="#C94A4A" strokeWidth="2.5" strokeLinecap="round" />
-    <text
-      x="60"
-      y="67"
-      textAnchor="middle"
-      fill="#F5F2EB"
-      fontSize="24"
-      fontWeight="900"
-      fontFamily="Arial, Helvetica, sans-serif"
-      letterSpacing="1"
-    >
-      TT
-    </text>
-  </svg>
-);
+export const TimeTwistersEmblem = ({ className = 'w-11 h-11' }) => {
+  const [imgError, setImgError] = React.useState(false);
+
+  if (!imgError) {
+    return (
+      <img
+        src="/logo.png"
+        alt="Time Twisters"
+        onError={() => setImgError(true)}
+        className={`${className} object-contain rounded-full`}
+      />
+    );
+  }
+
+  return (
+    <svg viewBox="0 0 120 120" className={className} fill="none" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <radialGradient id="ttGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stopColor="#C94A4A" stopOpacity="0.35" />
+          <stop offset="65%" stopColor="#4E7D96" stopOpacity="0.18" />
+          <stop offset="100%" stopColor="#08090C" stopOpacity="0" />
+        </radialGradient>
+        <linearGradient id="ttRing" x1="0" y1="0" x2="120" y2="120" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stopColor="#C94A4A" />
+          <stop offset="50%" stopColor="#C8A252" />
+          <stop offset="100%" stopColor="#4E7D96" />
+        </linearGradient>
+      </defs>
+      <circle cx="60" cy="60" r="56" fill="url(#ttGlow)" />
+      <circle cx="60" cy="60" r="50" fill="#0E1218" stroke="url(#ttRing)" strokeWidth="3.5" />
+      <circle cx="60" cy="60" r="41" stroke="#C8A252" strokeOpacity="0.35" strokeWidth="1.2" strokeDasharray="4 4" />
+      <path d="M36 28C45 42 75 42 84 28" stroke="#4E7D96" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M40 44C48 53 72 53 80 44" stroke="#C8A252" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M46 74C52 67 68 67 74 74" stroke="#C8A252" strokeWidth="2.5" strokeLinecap="round" />
+      <path d="M36 92C45 78 75 78 84 92" stroke="#C94A4A" strokeWidth="2.5" strokeLinecap="round" />
+      <text
+        x="60"
+        y="67"
+        textAnchor="middle"
+        fill="#F5F2EB"
+        fontSize="24"
+        fontWeight="900"
+        fontFamily="Arial, Helvetica, sans-serif"
+        letterSpacing="1"
+      >
+        TT
+      </text>
+    </svg>
+  );
+};
 
 export const MemberAvatar = ({ memberId, size = 'sm' }) => {
   const m = BAND_MEMBERS.find(x => x.id === memberId) || BAND_MEMBERS[0];
