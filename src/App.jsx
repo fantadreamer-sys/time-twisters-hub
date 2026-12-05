@@ -13,7 +13,7 @@ import {
   Home, Music, Sparkles, ListMusic, Mic2, Calendar as CalendarIcon, Wallet,
   Plus, Search, Edit3, Trash2, Maximize2, Minimize2, Printer, ChevronUp,
   ChevronDown, MapPin, X, RotateCcw, AlertTriangle,
-  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio
+  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare
 } from 'lucide-react';
 
 import { auth, db, appId, COLL_PREFIX } from './config/firebase';
@@ -21,6 +21,25 @@ import { BAND_MEMBERS, TimeTwistersEmblem, MemberAvatar, TypeBadge } from './con
 import { runSeedData } from './data/initialData';
 import { printSetlistA4, triggerDeviceNotification } from './utils/printSetlist';
 import CalendarioTab from './components/tabs/CalendarioTab';
+
+const GEAR_CATEGORIES = [
+  'Microfoni',
+  'Chitarre & Bassi',
+  'Pedaliere & FX',
+  'Sistemi IEM',
+  'Aste & Supporti',
+  'Cavi & Adattatori',
+  'Mixer & PA',
+  'Tablet & Tech',
+  'Batteria & Percussioni',
+  'Altro'
+];
+
+const GEAR_STATUSES = [
+  'Pronto per live',
+  'In sala prove',
+  'Da revisionare'
+];
 
 export function App() {
   const [user, setUser] = useState(null);
@@ -68,6 +87,7 @@ export function App() {
   const [setlists, setSetlists] = useState([]);
   const [calendarEvents, setCalendarEvents] = useState([]);
   const [finances, setFinances] = useState([]);
+  const [gearItems, setGearItems] = useState([]);
   const [notifications, setNotifications] = useState([]);
 
   const [isNotifPanelOpen, setIsNotifPanelOpen] = useState(false);
@@ -102,6 +122,14 @@ export function App() {
   const [selectedConcertDetail, setSelectedConcertDetail] = useState(null);
   const [isConcertModalOpen, setIsConcertModalOpen] = useState(false);
   const [editingConcert, setEditingConcert] = useState(null);
+
+  // STATI ATTREZZATURA
+  const [gearOwnerFilter, setGearOwnerFilter] = useState('ALL');
+  const [gearCategoryFilter, setGearCategoryFilter] = useState('ALL');
+  const [gearSearch, setGearSearch] = useState('');
+  const [gearOnlyLiveChecklist, setGearOnlyLiveChecklist] = useState(false);
+  const [isGearModalOpen, setIsGearModalOpen] = useState(false);
+  const [editingGear, setEditingGear] = useState(null);
 
   const [financeYearFilter, setFinanceYearFilter] = useState('ALL');
   const [isFinanceModalOpen, setIsFinanceModalOpen] = useState(false);
@@ -214,6 +242,19 @@ export function App() {
       }
     );
 
+    const unsubGear = onSnapshot(
+      collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`),
+      (snap) => {
+        const list = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        list.sort((a, b) => {
+          const ownerCmp = (a.owner || '').localeCompare(b.owner || '');
+          if (ownerCmp !== 0) return ownerCmp;
+          return (a.name || '').localeCompare(b.name || '');
+        });
+        setGearItems(list);
+      }
+    );
+
     const unsubNotifications = onSnapshot(
       collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}notifications`),
       (snap) => {
@@ -238,7 +279,7 @@ export function App() {
 
     return () => {
       unsubSongs(); unsubProposals(); unsubConcerts(); unsubSetlists();
-      unsubCalendar(); unsubFinances(); unsubNotifications();
+      unsubCalendar(); unsubFinances(); unsubGear(); unsubNotifications();
     };
   }, [user]);
 
@@ -519,7 +560,6 @@ export function App() {
         payload
       );
 
-      // Aggiorna anche l'eventuale evento collegato sul Calendario
       const linkedCal = calendarEvents.find(
         ev => ev.type === 'C' && (
           ev.concertId === editingConcert.id ||
@@ -591,6 +631,118 @@ export function App() {
       setSelectedConcertDetail(null);
     }
     showToast(`Concerto "${concert.venue}" eliminato`, 'info');
+  };
+
+  // ATTREZZATURA
+  const filteredGear = useMemo(() => {
+    return gearItems.filter(item => {
+      if (gearOwnerFilter !== 'ALL' && item.owner !== gearOwnerFilter) return false;
+      if (gearCategoryFilter !== 'ALL' && item.category !== gearCategoryFilter) return false;
+      if (gearOnlyLiveChecklist && !item.bringToLive) return false;
+      if (gearSearch.trim()) {
+        const q = gearSearch.toLowerCase();
+        const match =
+          (item.name || '').toLowerCase().includes(q) ||
+          (item.category || '').toLowerCase().includes(q) ||
+          (item.owner || '').toLowerCase().includes(q) ||
+          (item.notes || '').toLowerCase().includes(q);
+        if (!match) return false;
+      }
+      return true;
+    });
+  }, [gearItems, gearOwnerFilter, gearCategoryFilter, gearOnlyLiveChecklist, gearSearch]);
+
+  const gearSummary = useMemo(() => {
+    const totalPieces = gearItems.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
+    const bandPieces = gearItems
+      .filter(i => i.owner === 'BAND')
+      .reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
+    const livePieces = gearItems
+      .filter(i => i.bringToLive)
+      .reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
+    return { totalPieces, bandPieces, livePieces };
+  }, [gearItems]);
+
+  const openNewGearModal = () => {
+    setEditingGear({
+      name: '',
+      category: 'Microfoni',
+      owner: gearOwnerFilter !== 'ALL' ? gearOwnerFilter : activeMember,
+      quantity: 1,
+      status: 'Pronto per live',
+      bringToLive: true,
+      notes: ''
+    });
+    setIsGearModalOpen(true);
+  };
+
+  const openEditGearModal = (item) => {
+    setEditingGear({
+      ...item,
+      name: item.name || '',
+      category: item.category || 'Altro',
+      owner: item.owner || 'BAND',
+      quantity: item.quantity || 1,
+      status: item.status || 'Pronto per live',
+      bringToLive: Boolean(item.bringToLive),
+      notes: item.notes || ''
+    });
+    setIsGearModalOpen(true);
+  };
+
+  const handleSaveGear = async (e) => {
+    e.preventDefault();
+    if (!user || !editingGear?.name?.trim()) return;
+
+    const payload = {
+      name: editingGear.name.trim(),
+      category: editingGear.category || 'Altro',
+      owner: editingGear.owner || 'BAND',
+      quantity: Math.max(1, Number(editingGear.quantity) || 1),
+      status: editingGear.status || 'Pronto per live',
+      bringToLive: Boolean(editingGear.bringToLive),
+      notes: editingGear.notes || '',
+      updatedBy: activeMember,
+      updatedAt: new Date().toISOString()
+    };
+
+    if (editingGear.id) {
+      await updateDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`, editingGear.id),
+        payload
+      );
+      showToast(`"${payload.name}" aggiornato!`);
+    } else {
+      await addDoc(
+        collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`),
+        payload
+      );
+      const ownerLabel = payload.owner === 'BAND' ? 'Band (Comune)' : payload.owner;
+      await broadcastNotification({
+        type: 'gear',
+        title: `Nuova Attrezzatura (${ownerLabel})`,
+        message: `${activeMember} ha aggiunto "${payload.name}"${payload.quantity > 1 ? ` (x${payload.quantity})` : ''}.`,
+        targetTab: 'attrezzatura'
+      });
+      showToast(`"${payload.name}" aggiunto all'attrezzatura!`);
+    }
+
+    setIsGearModalOpen(false);
+    setEditingGear(null);
+  };
+
+  const handleToggleGearLive = async (item) => {
+    if (!user) return;
+    await updateDoc(
+      doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`, item.id),
+      { bringToLive: !item.bringToLive }
+    );
+  };
+
+  const handleDeleteGear = async (item) => {
+    if (!user) return;
+    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`, item.id));
+    showToast(`"${item.name}" rimosso dall'attrezzatura`, 'info');
   };
 
   // CALENDARIO HANDLERS
@@ -969,6 +1121,7 @@ export function App() {
             { id: 'proposte', label: 'Nuove proposte', icon: Sparkles, count: proposals.length },
             { id: 'setlist', label: 'Setlist & Palco', icon: ListMusic, count: setlists.length },
             { id: 'concerti', label: 'Concerti', icon: Mic2, count: concerts.length },
+            { id: 'attrezzatura', label: 'Attrezzatura', icon: Speaker, count: gearSummary.totalPieces },
             { id: 'calendario', label: 'Calendario', icon: CalendarIcon },
             { id: 'cassa', label: 'Cassa Comune', icon: Wallet, badge: `€${financeStats.overallBalance}` },
           ].map(tab => {
@@ -996,14 +1149,15 @@ export function App() {
         </nav>
       </header>
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#08090C]/95 backdrop-blur-md border-t border-[#232B38] grid grid-cols-7 py-1.5 px-0.5">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#08090C]/95 backdrop-blur-md border-t border-[#232B38] grid grid-cols-8 py-1.5 px-0.5">
         {[
           { id: 'home', label: 'Home', icon: Home },
           { id: 'repertorio', label: 'Brani', icon: Music },
           { id: 'proposte', label: 'Proposte', icon: Sparkles },
           { id: 'setlist', label: 'Palco', icon: ListMusic },
-          { id: 'concerti', label: 'Concerti', icon: Mic2 },
-          { id: 'calendario', label: 'Calendario', icon: CalendarIcon },
+          { id: 'concerti', label: 'Live', icon: Mic2 },
+          { id: 'attrezzatura', label: 'Gear', icon: Speaker },
+          { id: 'calendario', label: 'Date', icon: CalendarIcon },
           { id: 'cassa', label: 'Cassa', icon: Wallet },
         ].map(tab => {
           const Icon = tab.icon;
@@ -1012,7 +1166,7 @@ export function App() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold transition ${
+              className={`flex flex-col items-center justify-center py-1 rounded-lg text-[9px] font-bold transition ${
                 active ? 'text-[#C94A4A] bg-[#13171F]' : 'text-[#9BA3B0]'
               }`}
             >
@@ -1063,6 +1217,7 @@ export function App() {
                 { id: 'proposte', title: 'Nuove proposte', icon: Sparkles, stat: `${proposals.length} proposte` },
                 { id: 'setlist', title: 'Setlist & Palco', icon: ListMusic, stat: `${setlists.length} scalette` },
                 { id: 'concerti', title: 'Concerti', icon: Mic2, stat: `${concerts.length} live` },
+                { id: 'attrezzatura', title: 'Attrezzatura', icon: Speaker, stat: `${gearSummary.totalPieces} pezzi (${gearSummary.livePieces} live)` },
                 { id: 'calendario', title: 'Calendario', icon: CalendarIcon, stat: `${activeCalendarReminders.length} promemoria` },
                 { id: 'cassa', title: 'Cassa Comune', icon: Wallet, stat: `Saldo € ${financeStats.overallBalance.toLocaleString('it-IT', { minimumFractionDigits: 2 })}` },
               ].map(card => {
@@ -1489,6 +1644,219 @@ export function App() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {activeTab === 'attrezzatura' && (
+          <div className="space-y-5">
+            {/* Intestazione e contatori */}
+            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
+              <div>
+                <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2">
+                  <Speaker className="w-5 h-5 text-[#C8A252]" /> Attrezzatura Band & Componenti
+                </h2>
+                <p className="text-xs text-[#9BA3B0] mt-0.5">
+                  Totale censiti: <strong className="text-[#F5F2EB]">{gearSummary.totalPieces} pezzi</strong> • Band (Comune): <strong className="text-[#8EC0DB]">{gearSummary.bandPieces}</strong> • Checklist Live: <strong className="text-[#C8A252]">{gearSummary.livePieces}</strong>
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={openNewGearModal}
+                className="px-4 py-2.5 rounded-xl bg-[#C8A252] hover:bg-[#d8b15e] text-[#08090C] text-xs font-black flex items-center gap-1.5 self-start md:self-auto transition"
+              >
+                <Plus className="w-4 h-4" /> Aggiungi Attrezzatura
+              </button>
+            </div>
+
+            {/* Filtro Proprietario (Tutti / Band / Singoli membri) */}
+            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
+              <button
+                type="button"
+                onClick={() => setGearOwnerFilter('ALL')}
+                className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
+                  gearOwnerFilter === 'ALL'
+                    ? 'bg-[#C94A4A] text-white border-[#D85B5B]'
+                    : 'bg-[#13171F] border-[#232B38] text-[#9BA3B0] hover:text-white'
+                }`}
+              >
+                Tutta ({gearItems.length})
+              </button>
+              <button
+                type="button"
+                onClick={() => setGearOwnerFilter('BAND')}
+                className={`px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap border transition ${
+                  gearOwnerFilter === 'BAND'
+                    ? 'bg-[#4E7D96] text-white border-[#679AB5]'
+                    : 'bg-[#13171F] border-[#232B38] text-[#8EC0DB] hover:text-white'
+                }`}
+              >
+                🎛️ Band (Comune)
+              </button>
+              {BAND_MEMBERS.map(m => (
+                <button
+                  key={m.id}
+                  type="button"
+                  onClick={() => setGearOwnerFilter(m.id)}
+                  className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
+                    gearOwnerFilter === m.id
+                      ? `${m.color} text-white border-white/40`
+                      : 'bg-[#13171F] border-[#232B38] text-[#9BA3B0] hover:text-white'
+                  }`}
+                >
+                  {m.name}
+                </button>
+              ))}
+            </div>
+
+            {/* Ricerca, Categoria e Checklist Live */}
+            <div className="flex flex-col lg:flex-row gap-3">
+              <div className="relative flex-1">
+                <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3.5 top-1/2 -translate-y-1/2" />
+                <input
+                  type="text"
+                  placeholder="Cerca microfono, chitarra, cavi XLR, aste, IEM, mixer, tablet..."
+                  value={gearSearch}
+                  onChange={(e) => setGearSearch(e.target.value)}
+                  className="w-full bg-[#13171F] border border-[#232B38] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F2EB] outline-none"
+                />
+              </div>
+
+              <select
+                value={gearCategoryFilter}
+                onChange={(e) => setGearCategoryFilter(e.target.value)}
+                className="bg-[#13171F] border border-[#232B38] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#F5F2EB] outline-none"
+              >
+                <option value="ALL">Tutte le categorie</option>
+                {GEAR_CATEGORIES.map(cat => (
+                  <option key={cat} value={cat}>{cat}</option>
+                ))}
+              </select>
+
+              <button
+                type="button"
+                onClick={() => setGearOnlyLiveChecklist(v => !v)}
+                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border flex items-center gap-2 whitespace-nowrap transition ${
+                  gearOnlyLiveChecklist
+                    ? 'bg-[#C8A252]/20 border-[#C8A252] text-[#E6C77E]'
+                    : 'bg-[#13171F] border-[#232B38] text-[#9BA3B0] hover:text-white'
+                }`}
+              >
+                <CheckSquare className="w-4 h-4" />
+                <span>Solo da portare Live</span>
+              </button>
+            </div>
+
+            {/* Elenco Attrezzatura */}
+            {filteredGear.length === 0 ? (
+              <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-10 text-center space-y-3">
+                <Speaker className="w-10 h-10 text-[#697485] mx-auto" />
+                <p className="text-sm text-[#9BA3B0]">
+                  Nessuna attrezzatura trovata con i filtri selezionati.
+                </p>
+                <button
+                  type="button"
+                  onClick={openNewGearModal}
+                  className="px-4 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold text-[#C8A252] border border-[#232B38]"
+                >
+                  + Inserisci il primo strumento o accessorio
+                </button>
+              </div>
+            ) : (
+              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+                {filteredGear.map(item => {
+                  const memberObj = BAND_MEMBERS.find(m => m.id === item.owner);
+                  const isBandGear = item.owner === 'BAND';
+                  return (
+                    <div
+                      key={item.id}
+                      className="bg-[#13171F] border border-[#232B38] hover:border-[#C8A252]/60 rounded-2xl p-4 flex flex-col justify-between space-y-3 transition"
+                    >
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div className="flex items-center gap-2 flex-wrap">
+                            {isBandGear ? (
+                              <span className="px-2.5 py-0.5 rounded-lg bg-[#4E7D96]/25 border border-[#4E7D96]/50 text-[#8EC0DB] text-[11px] font-black uppercase">
+                                🎛️ Band (Comune)
+                              </span>
+                            ) : (
+                              <span className={`px-2.5 py-0.5 rounded-lg text-white text-[11px] font-black uppercase ${memberObj?.color || 'bg-zinc-700'}`}>
+                                {item.owner}
+                              </span>
+                            )}
+                            <span className="text-[11px] font-bold text-[#9BA3B0] bg-[#08090C] px-2 py-0.5 rounded-lg border border-[#232B38]">
+                              {item.category}
+                            </span>
+                          </div>
+
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={() => openEditGearModal(item)}
+                              title="Modifica"
+                              className="p-1.5 rounded-lg text-[#9BA3B0] hover:text-white hover:bg-[#19202B]"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteGear(item)}
+                              title="Elimina"
+                              className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A] hover:bg-[#3A1D24]/40"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
+                        </div>
+
+                        <div className="mt-2.5 flex items-baseline gap-2">
+                          {Number(item.quantity) > 1 && (
+                            <span className="px-2 py-0.5 rounded-md bg-[#C8A252]/20 text-[#E6C77E] text-xs font-black shrink-0">
+                              {item.quantity}x
+                            </span>
+                          )}
+                          <h3 className="font-black text-base text-[#F5F2EB] leading-snug">
+                            {item.name}
+                          </h3>
+                        </div>
+
+                        {item.notes && (
+                          <p className="mt-1.5 text-xs text-[#9BA3B0] leading-relaxed">
+                            {item.notes}
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="pt-2.5 border-t border-[#1D2430] flex items-center justify-between gap-2">
+                        <span
+                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
+                            item.status === 'Da revisionare'
+                              ? 'bg-[#C94A4A]/20 text-[#E88D8D]'
+                              : item.status === 'In sala prove'
+                              ? 'bg-[#4E7D96]/20 text-[#8EC0DB]'
+                              : 'bg-emerald-950/70 text-emerald-300'
+                          }`}
+                        >
+                          {item.status || 'Pronto per live'}
+                        </span>
+
+                        <button
+                          type="button"
+                          onClick={() => handleToggleGearLive(item)}
+                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition flex items-center gap-1.5 ${
+                            item.bringToLive
+                              ? 'bg-[#C8A252]/20 border-[#C8A252]/60 text-[#E6C77E]'
+                              : 'bg-[#08090C] border-[#232B38] text-[#697485] hover:text-[#9BA3B0]'
+                          }`}
+                        >
+                          <Check className="w-3 h-3" />
+                          <span>{item.bringToLive ? 'Lista Live' : 'Non in lista'}</span>
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
               </div>
             )}
           </div>
@@ -2028,6 +2396,133 @@ export function App() {
                   className="px-5 py-2 rounded-xl bg-[#C94A4A] text-white text-xs font-black"
                 >
                   Salva
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {isGearModalOpen && editingGear && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-lg w-full p-6 space-y-4 my-auto">
+            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
+              <h3 className="text-lg font-black text-white">
+                {editingGear.id ? 'Modifica Attrezzatura' : 'Nuova Attrezzatura'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => { setIsGearModalOpen(false); setEditingGear(null); }}
+                className="text-[#9BA3B0] hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveGear} className="space-y-3.5">
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Oggetto / Strumento *</label>
+                <input
+                  required
+                  placeholder="Es. Shure SM58, Cavi XLR 5m, Behringer XR18, Boss VE-22..."
+                  value={editingGear.name}
+                  onChange={e => setEditingGear({ ...editingGear, name: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Proprietario *</label>
+                  <select
+                    value={editingGear.owner}
+                    onChange={e => setEditingGear({ ...editingGear, owner: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  >
+                    <option value="BAND">🎛️ Band (Strumentazione Comune)</option>
+                    {BAND_MEMBERS.map(m => (
+                      <option key={m.id} value={m.id}>{m.name} ({m.shortRole})</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Categoria</label>
+                  <select
+                    value={editingGear.category}
+                    onChange={e => setEditingGear({ ...editingGear, category: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  >
+                    {GEAR_CATEGORIES.map(cat => (
+                      <option key={cat} value={cat}>{cat}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Quantità</label>
+                  <input
+                    type="number"
+                    min="1"
+                    value={editingGear.quantity}
+                    onChange={e => setEditingGear({ ...editingGear, quantity: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Stato</label>
+                  <select
+                    value={editingGear.status}
+                    onChange={e => setEditingGear({ ...editingGear, status: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  >
+                    {GEAR_STATUSES.map(st => (
+                      <option key={st} value={st}>{st}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <label className="flex items-center justify-between p-3 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
+                <div>
+                  <span className="text-xs font-black text-[#E6C77E] block">✅ Da portare nei concerti (Checklist Live)</span>
+                  <span className="text-[11px] text-[#9BA3B0]">Spunta se serve sul palco durante i live</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={Boolean(editingGear.bringToLive)}
+                  onChange={e => setEditingGear({ ...editingGear, bringToLive: e.target.checked })}
+                  className="accent-[#C8A252] w-4 h-4"
+                />
+              </label>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note / Dettagli tecnici</label>
+                <textarea
+                  rows={2}
+                  placeholder="Es. Canale mixer, lunghezza cavo, alimentatore incluso, custodia..."
+                  value={editingGear.notes}
+                  onChange={e => setEditingGear({ ...editingGear, notes: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
+                <button
+                  type="button"
+                  onClick={() => { setIsGearModalOpen(false); setEditingGear(null); }}
+                  className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
+                >
+                  Annulla
+                </button>
+                <button
+                  type="submit"
+                  className="px-5 py-2 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black"
+                >
+                  Salva Attrezzatura
                 </button>
               </div>
             </form>
