@@ -1271,7 +1271,7 @@ export function App() {
                 <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3.5 top-1/2 -translate-y-1/2" />
                 <input
                   type="text"
-                  placeholder="Cerca canzone, artista, tonalità, accordi, FX, note..."
+                  placeholder="Cerca canzone o artista..."
                   value={songSearch}
                   onChange={(e) => setSongSearch(e.target.value)}
                   className="w-full bg-[#13171F] border border-[#232B38] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F2EB] outline-none"
@@ -1303,14 +1303,18 @@ export function App() {
             {songViewMode === 'list' ? (
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
                 {filteredSongs.map((song, idx) => (
-                  <div key={song.id} onClick={() => openEditSongModal(song)} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] cursor-pointer">
-                    <div className="flex items-center gap-2.5 min-w-0 flex-wrap">
-                      <span className="text-xs font-bold text-[#697485] w-6 text-right">{idx + 1}.</span>
+                  <div
+                    key={song.id}
+                    onClick={() => openEditSongModal(song)}
+                    className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] cursor-pointer transition"
+                  >
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <span className="text-xs font-bold text-[#697485] w-6 text-right shrink-0">{idx + 1}.</span>
                       <TypeBadge type={song.type} />
                       <span className="font-black text-sm text-[#F5F2EB] truncate">{song.title}</span>
-                      <span className="text-xs text-[#9BA3B0] truncate">— {song.artist}</span>
-                      {song.key && <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#C8A252]/15 text-[#DFBE75]">{song.key}</span>}
-                      {song.bpm && <span className="text-[11px] font-bold px-2 py-0.5 rounded bg-[#4E7D96]/15 text-[#8EC0DB]">{song.bpm} BPM</span>}
+                      {song.artist && (
+                        <span className="text-xs text-[#9BA3B0] truncate">— {song.artist}</span>
+                      )}
                     </div>
                     <Edit3 className="w-4 h-4 text-[#9BA3B0] shrink-0" />
                   </div>
@@ -1651,7 +1655,6 @@ export function App() {
 
         {activeTab === 'attrezzatura' && (
           <div className="space-y-5">
-            {/* Intestazione e contatori */}
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
               <div>
                 <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2">
@@ -1670,7 +1673,6 @@ export function App() {
               </button>
             </div>
 
-            {/* Filtro Proprietario (Tutti / Band / Singoli membri) */}
             <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
               <button
                 type="button"
@@ -1710,7 +1712,6 @@ export function App() {
               ))}
             </div>
 
-            {/* Ricerca, Categoria e Checklist Live */}
             <div className="flex flex-col lg:flex-row gap-3">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1748,7 +1749,6 @@ export function App() {
               </button>
             </div>
 
-            {/* Elenco Attrezzatura */}
             {filteredGear.length === 0 ? (
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-10 text-center space-y-3">
                 <Speaker className="w-10 h-10 text-[#697485] mx-auto" />
