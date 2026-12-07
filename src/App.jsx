@@ -1195,7 +1195,6 @@ export function App() {
           {[
             { id: 'home', label: 'Home', icon: Home },
             { id: 'repertorio', label: 'Repertorio', icon: Music, count: songs.length },
-            { id: 'proposte', label: 'Nuove proposte', icon: Sparkles, count: proposals.length },
             { id: 'setlist', label: 'Setlist & Palco', icon: ListMusic, count: setlists.length },
             { id: 'concerti', label: 'Concerti', icon: Mic2, count: concerts.length },
             { id: 'attrezzatura', label: 'Attrezzatura', icon: Speaker, count: gearSummary.totalPieces },
@@ -1203,7 +1202,7 @@ export function App() {
             { id: 'cassa', label: 'Cassa Comune', icon: Wallet, badge: `€${financeStats.overallBalance}` },
           ].map(tab => {
             const Icon = tab.icon;
-            const active = activeTab === tab.id;
+            const active = activeTab === tab.id || (tab.id === 'repertorio' && activeTab === 'proposte');
             return (
               <button
                 key={tab.id}
@@ -1226,11 +1225,10 @@ export function App() {
         </nav>
       </header>
 
-      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#08090C]/95 backdrop-blur-md border-t border-[#232B38] grid grid-cols-8 py-1.5 px-0.5">
+      <nav className="md:hidden fixed bottom-0 inset-x-0 z-40 bg-[#08090C]/95 backdrop-blur-md border-t border-[#232B38] grid grid-cols-7 py-1.5 px-1">
         {[
           { id: 'home', label: 'Home', icon: Home },
-          { id: 'repertorio', label: 'Brani', icon: Music },
-          { id: 'proposte', label: 'Proposte', icon: Sparkles },
+          { id: 'repertorio', label: 'Repertorio', icon: Music },
           { id: 'setlist', label: 'Palco', icon: ListMusic },
           { id: 'concerti', label: 'Live', icon: Mic2 },
           { id: 'attrezzatura', label: 'Gear', icon: Speaker },
@@ -1238,12 +1236,12 @@ export function App() {
           { id: 'cassa', label: 'Cassa', icon: Wallet },
         ].map(tab => {
           const Icon = tab.icon;
-          const active = activeTab === tab.id;
+          const active = activeTab === tab.id || (tab.id === 'repertorio' && activeTab === 'proposte');
           return (
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex flex-col items-center justify-center py-1 rounded-lg text-[9px] font-bold transition ${
+              className={`flex flex-col items-center justify-center py-1 rounded-lg text-[10px] font-bold transition ${
                 active ? 'text-[#C94A4A] bg-[#13171F]' : 'text-[#9BA3B0]'
               }`}
             >
@@ -1290,8 +1288,7 @@ export function App() {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {[
-                { id: 'repertorio', title: 'Repertorio', icon: Music, stat: `${songs.length} brani` },
-                { id: 'proposte', title: 'Nuove proposte', icon: Sparkles, stat: `${proposals.length} proposte` },
+                { id: 'repertorio', title: 'Repertorio', icon: Music, stat: `${songs.length} brani • ${proposals.length} proposte` },
                 { id: 'setlist', title: 'Setlist & Palco', icon: ListMusic, stat: `${setlists.length} scalette` },
                 { id: 'concerti', title: 'Concerti', icon: Mic2, stat: `${concerts.length} live` },
                 { id: 'attrezzatura', title: 'Attrezzatura', icon: Speaker, stat: `${gearSummary.totalPieces} pezzi (${gearSummary.livePieces} live)` },
@@ -1324,21 +1321,40 @@ export function App() {
 
         {activeTab === 'repertorio' && (
           <div className="space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
               <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2">
-                <Music className="w-5 h-5 text-[#C94A4A]" /> Lista Canzoni ({songs.length})
+                <Music className="w-5 h-5 text-[#C94A4A]" /> Repertorio ({songs.length})
               </h2>
-              <div className="flex items-center gap-2.5 flex-wrap">
-                <div className="flex items-center bg-[#08090C] p-1 rounded-xl border border-[#232B38]">
-                  <button onClick={() => setSongViewMode('list')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${songViewMode === 'list' ? 'bg-[#C94A4A] text-white' : 'text-[#9BA3B0]'}`}>
-                    Lista
+
+              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setSongViewMode(m => m === 'list' ? 'grid' : 'list')}
+                    className="px-3 py-2 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
+                  >
+                    {songViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
                   </button>
-                  <button onClick={() => setSongViewMode('grid')} className={`px-3 py-1.5 rounded-lg text-xs font-bold ${songViewMode === 'grid' ? 'bg-[#C94A4A] text-white' : 'text-[#9BA3B0]'}`}>
-                    Griglia
+
+                  <button
+                    type="button"
+                    onClick={openNewSongModal}
+                    className="px-3.5 py-2 rounded-xl bg-[#C94A4A] hover:bg-[#d85656] text-white text-xs font-black flex items-center gap-1.5 transition"
+                  >
+                    <Plus className="w-4 h-4" /> Nuovo Brano
                   </button>
                 </div>
-                <button onClick={openNewSongModal} className="px-4 py-2.5 rounded-xl bg-[#C94A4A] text-white text-sm font-bold flex items-center gap-2">
-                  <Plus className="w-4 h-4" /> Nuovo Brano
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('proposte')}
+                  className="px-3.5 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#E6C77E] border border-[#C8A252]/50 text-xs font-black flex items-center gap-1.5 transition"
+                >
+                  <Sparkles className="w-3.5 h-3.5 text-[#C8A252]" />
+                  <span>Proposte</span>
+                  <span className="px-1.5 py-0.5 rounded-md bg-[#C8A252]/20 text-[#E6C77E] text-[11px]">
+                    {proposals.length}
+                  </span>
                 </button>
               </div>
             </div>
@@ -1473,16 +1489,37 @@ export function App() {
 
         {activeTab === 'proposte' && (
           <div className="space-y-5">
-            <div className="flex items-center justify-between gap-4 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
+            <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
               <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2">
                 <Sparkles className="w-5 h-5 text-[#C8A252]" /> Nuove proposte ({proposals.length})
               </h2>
-              <div className="flex items-center gap-2">
-                <button onClick={() => setPropViewMode(m => m === 'list' ? 'grid' : 'list')} className="px-3 py-2 rounded-xl bg-[#08090C] border border-[#232B38] text-xs font-bold">
-                  {propViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
-                </button>
-                <button onClick={openNewPropModal} className="px-4 py-2 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black flex items-center gap-1.5">
-                  <Plus className="w-4 h-4" /> Proponi Brano
+
+              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setPropViewMode(m => m === 'list' ? 'grid' : 'list')}
+                    className="px-3 py-2 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
+                  >
+                    {propViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={openNewPropModal}
+                    className="px-3.5 py-2 rounded-xl bg-[#C8A252] hover:bg-[#d8b15e] text-[#08090C] text-xs font-black flex items-center gap-1.5 transition"
+                  >
+                    <Plus className="w-4 h-4" /> Proponi Brano
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('repertorio')}
+                  className="px-3.5 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB] border border-[#232B38] hover:border-[#C94A4A] text-xs font-black flex items-center gap-1.5 transition"
+                >
+                  <Music className="w-3.5 h-3.5 text-[#C94A4A]" />
+                  <span>Repertorio</span>
                 </button>
               </div>
             </div>
