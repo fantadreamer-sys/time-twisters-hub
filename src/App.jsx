@@ -117,6 +117,11 @@ export function App() {
     setShowWelcomePicker(false);
   };
 
+  const activeMemberObj = useMemo(
+    () => BAND_MEMBERS.find(m => m.id === activeMember) || BAND_MEMBERS[0],
+    [activeMember]
+  );
+
   const [activeTab, setActiveTab] = useState('home');
   const [toast, setToast] = useState(null);
   const [isSeeding, setIsSeeding] = useState(false);
@@ -1132,36 +1137,30 @@ export function App() {
       )}
 
       <header className="sticky top-0 z-30 bg-[#08090C]/95 backdrop-blur-md border-b border-[#232B38]">
-        <div className="max-w-7xl mx-auto px-4 py-2.5 flex flex-wrap items-center justify-between gap-3">
-          <button type="button" onClick={() => setActiveTab('home')} className="flex items-center gap-3 text-left group">
-            <TimeTwistersEmblem className="w-11 h-11 group-hover:scale-105 transition-transform" />
-            <div>
-              <h1 className="text-lg md:text-xl font-black tracking-tight text-[#F5F2EB] group-hover:text-[#C8A252] transition">
+        <div className="max-w-7xl mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+          <button type="button" onClick={() => setActiveTab('home')} className="flex items-center gap-2.5 text-left group min-w-0">
+            <TimeTwistersEmblem className="w-10 h-10 sm:w-11 sm:h-11 shrink-0 group-hover:scale-105 transition-transform" />
+            <div className="min-w-0">
+              <h1 className="text-base sm:text-lg md:text-xl font-black tracking-tight text-[#F5F2EB] group-hover:text-[#C8A252] transition truncate">
                 TIME TWISTERS <span className="text-[#C94A4A]">HUB</span>
               </h1>
               <p className="text-[11px] text-[#9BA3B0] hidden sm:block">App Condivisa Band • Cloud Sync</p>
             </div>
           </button>
 
-          <div className="flex items-center gap-2 flex-wrap">
-            <div className="flex items-center gap-1.5 bg-[#13171F] p-1 rounded-xl border border-[#232B38]">
-              <span className="text-xs text-[#9BA3B0] pl-2 hidden lg:inline">Chi sei:</span>
-              <div className="flex items-center gap-1 overflow-x-auto max-w-[185px] sm:max-w-none">
-                {BAND_MEMBERS.map(member => (
-                  <button
-                    key={member.id}
-                    onClick={() => handleSelectMember(member.id)}
-                    className={`px-2.5 py-1.5 rounded-lg text-xs font-bold transition shrink-0 ${
-                      activeMember === member.id
-                        ? `${member.color} text-white shadow-md ring-1 ring-[#F5F2EB]/40`
-                        : 'text-[#9BA3B0] hover:text-[#F5F2EB] hover:bg-[#1C222E]'
-                    }`}
-                  >
-                    {member.name}
-                  </button>
-                ))}
-              </div>
-            </div>
+          <div className="flex items-center gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={() => setShowWelcomePicker(true)}
+              title="Cambia utente attivo"
+              className="flex items-center gap-2 bg-[#13171F] hover:bg-[#1C222E] pl-2 pr-2.5 py-1.5 rounded-xl border border-[#232B38] hover:border-[#C8A252]/60 transition"
+            >
+              <MemberAvatar memberId={activeMember} size="sm" />
+              <span className={`px-2 py-0.5 rounded-lg text-xs font-black text-white shadow-sm ${activeMemberObj?.color || 'bg-[#C94A4A]'}`}>
+                {activeMemberObj?.name || activeMember}
+              </span>
+              <ChevronDown className="w-3.5 h-3.5 text-[#9BA3B0]" />
+            </button>
 
             <button
               type="button"
@@ -1182,7 +1181,8 @@ export function App() {
             {activeMember === 'Marco' && (
               <button
                 onClick={() => setIsResetConfirmOpen(true)}
-                className="px-3 py-2 rounded-xl bg-[#13171F] hover:bg-[#1C222E] text-[#C8A252] border border-[#232B38] text-xs font-bold flex items-center gap-1.5 transition"
+                title="Ripristina dati iniziali"
+                className="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-[#13171F] hover:bg-[#1C222E] text-[#C8A252] border border-[#232B38] text-xs font-bold flex items-center gap-1.5 transition"
               >
                 <RotateCcw className="w-3.5 h-3.5" />
                 <span className="hidden xl:inline">Ripristina Iniziali</span>
@@ -2077,20 +2077,54 @@ export function App() {
 
       {/* MODALI */}
       {showWelcomePicker && (
-        <div className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4">
-          <div className="bg-[#13171F] border border-[#C8A252]/60 rounded-3xl max-w-md w-full p-6 text-center space-y-5">
+        <div
+          onClick={() => {
+            if (typeof window !== 'undefined' && localStorage.getItem('tt_active_member')) {
+              setShowWelcomePicker(false);
+            }
+          }}
+          className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#13171F] border border-[#C8A252]/60 rounded-3xl max-w-md w-full p-6 text-center space-y-5 relative"
+          >
+            {typeof window !== 'undefined' && localStorage.getItem('tt_active_member') && (
+              <button
+                type="button"
+                onClick={() => setShowWelcomePicker(false)}
+                title="Chiudi"
+                className="absolute top-4 right-4 p-1.5 rounded-xl text-[#9BA3B0] hover:text-white hover:bg-[#19202B] transition"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            )}
             <TimeTwistersEmblem className="w-24 h-24 mx-auto" />
-            <h3 className="text-xl font-black text-white">Chi sei?</h3>
+            <div>
+              <h3 className="text-xl font-black text-white">Chi sei?</h3>
+              <p className="text-xs text-[#9BA3B0] mt-1">Seleziona il tuo profilo Time Twisters</p>
+            </div>
             <div className="grid grid-cols-2 gap-2.5">
-              {BAND_MEMBERS.map(m => (
-                <button key={m.id} onClick={() => handleSelectMember(m.id)} className="p-3 rounded-2xl bg-[#08090C] border border-[#232B38] hover:border-[#C8A252] flex items-center gap-2.5 text-left">
-                  <MemberAvatar memberId={m.id} size="md" />
-                  <div>
-                    <div className="text-sm font-black text-white">{m.name}</div>
-                    <div className="text-[10px] text-[#9BA3B0]">{m.shortRole}</div>
-                  </div>
-                </button>
-              ))}
+              {BAND_MEMBERS.map(m => {
+                const isSelected = activeMember === m.id;
+                return (
+                  <button
+                    key={m.id}
+                    onClick={() => handleSelectMember(m.id)}
+                    className={`p-3 rounded-2xl bg-[#08090C] border flex items-center gap-2.5 text-left transition ${
+                      isSelected
+                        ? 'border-[#C8A252] ring-1 ring-[#C8A252]/50 bg-[#19202B]'
+                        : 'border-[#232B38] hover:border-[#C8A252]'
+                    }`}
+                  >
+                    <MemberAvatar memberId={m.id} size="md" />
+                    <div className="min-w-0">
+                      <div className="text-sm font-black text-white truncate">{m.name}</div>
+                      <div className="text-[10px] text-[#9BA3B0] truncate">{m.shortRole}</div>
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </div>
         </div>
