@@ -13,7 +13,7 @@ import {
   Home, Music, Sparkles, ListMusic, Mic2, Calendar as CalendarIcon, Wallet,
   Plus, Search, Edit3, Trash2, Maximize2, Minimize2, Printer, ChevronUp,
   ChevronDown, MapPin, X, RotateCcw, AlertTriangle,
-  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare
+  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink
 } from 'lucide-react';
 
 import { auth, db, appId, COLL_PREFIX } from './config/firebase';
@@ -40,6 +40,47 @@ const GEAR_STATUSES = [
   'In sala prove',
   'Da revisionare'
 ];
+
+const createEmptySongForm = () => ({
+  title: '',
+  artist: '',
+  type: 'V',
+  key: '',
+  chords: '',
+  bpm: '',
+  bass2: false,
+  acoustic: false,
+  totta: false,
+  fxMarco: '',
+  fxTotta: '',
+  fxPippo: '',
+  link: '',
+  notes: ''
+});
+
+const createEmptyProposalForm = (defaultAuthor = 'Marco') => ({
+  ...createEmptySongForm(),
+  proposedBy: defaultAuthor,
+  status: 'Da provare'
+});
+
+const normalizeSongToForm = (song) => ({
+  ...song,
+  title: song.title || '',
+  artist: song.artist || '',
+  type: song.type ?? 'V',
+  bpm: song.bpm || '',
+  key: song.key || '',
+  chords: song.chords || '',
+  bass2: Boolean(song.bass2),
+  acoustic: Boolean(song.acoustic),
+  totta: Boolean(song.totta),
+  fxMarco: song.fxMarco ?? song.vocalFx ?? '',
+  fxTotta: song.fxTotta || '',
+  fxPippo: song.fxPippo || '',
+  link: song.link || song.songLink || '',
+  notes: song.notes || ''
+});
 
 export function App() {
   const [user, setUser] = useState(null);
@@ -103,8 +144,8 @@ export function App() {
 
   const [propViewMode, setPropViewMode] = useState('list');
   const [isPropModalOpen, setIsPropModalOpen] = useState(false);
+  const [editingProp, setEditingProp] = useState(null);
   const [selectedPropModal, setSelectedPropModal] = useState(null);
-  const [newProp, setNewProp] = useState({ title: '', artist: '', key: '', link: '', status: 'Da provare' });
 
   const [selectedSetlistId, setSelectedSetlistId] = useState('set_191226');
   const [stageMode, setStageMode] = useState(false);
@@ -315,6 +356,7 @@ export function App() {
   const filteredSongs = useMemo(() => {
     return songs.filter(s => {
       const q = songSearch.toLowerCase();
+      const songLink = s.link || s.songLink || '';
       const matchSearch =
         (s.title || '').toLowerCase().includes(q) ||
         (s.artist || '').toLowerCase().includes(q) ||
@@ -324,6 +366,7 @@ export function App() {
         (s.fxTotta && s.fxTotta.toLowerCase().includes(q)) ||
         (s.fxPippo && s.fxPippo.toLowerCase().includes(q)) ||
         (s.vocalFx && s.vocalFx.toLowerCase().includes(q)) ||
+        (songLink && songLink.toLowerCase().includes(q)) ||
         (s.notes && s.notes.toLowerCase().includes(q));
       if (!matchSearch) return false;
       if (songFilter === 'V') return s.type === 'V';
@@ -337,49 +380,40 @@ export function App() {
   }, [songs, songSearch, songFilter]);
 
   const openNewSongModal = () => {
-    setEditingSong({
-      title: '',
-      artist: '',
-      type: 'V',
-      key: '',
-      chords: '',
-      bpm: '',
-      bass2: false,
-      acoustic: false,
-      totta: false,
-      fxMarco: '',
-      fxTotta: '',
-      fxPippo: '',
-      notes: ''
-    });
+    setEditingSong(createEmptySongForm());
     setIsSongModalOpen(true);
   };
 
   const openEditSongModal = (song) => {
-    setEditingSong({
-      ...song,
-      bpm: song.bpm || '',
-      key: song.key || '',
-      chords: song.chords || '',
-      bass2: Boolean(song.bass2),
-      acoustic: Boolean(song.acoustic),
-      totta: Boolean(song.totta),
-      fxMarco: song.fxMarco ?? song.vocalFx ?? '',
-      fxTotta: song.fxTotta || '',
-      fxPippo: song.fxPippo || '',
-      notes: song.notes || ''
-    });
+    setEditingSong(normalizeSongToForm(song));
     setIsSongModalOpen(true);
+  };
+
+  const buildSongPayload = (form) => {
+    const cleanLink = (form.link || '').trim();
+    return {
+      title: (form.title || '').trim(),
+      artist: (form.artist || '').trim(),
+      type: form.type ?? 'V',
+      key: (form.key || '').trim(),
+      chords: (form.chords || '').trim(),
+      bpm: form.bpm !== '' && form.bpm !== null && form.bpm !== undefined ? Number(form.bpm) : null,
+      bass2: Boolean(form.bass2),
+      acoustic: Boolean(form.acoustic),
+      totta: Boolean(form.totta),
+      fxMarco: (form.fxMarco || '').trim(),
+      fxTotta: (form.fxTotta || '').trim(),
+      fxPippo: (form.fxPippo || '').trim(),
+      vocalFx: (form.fxMarco || '').trim(),
+      link: cleanLink,
+      notes: (form.notes || '').trim()
+    };
   };
 
   const handleSaveSong = async (e) => {
     e.preventDefault();
-    if (!user || !editingSong.title.trim()) return;
-    const payload = {
-      ...editingSong,
-      bpm: editingSong.bpm ? Number(editingSong.bpm) : null,
-      vocalFx: editingSong.fxMarco || ''
-    };
+    if (!user || !editingSong?.title?.trim()) return;
+    const payload = buildSongPayload(editingSong);
     if (editingSong.id) {
       await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}songs`, editingSong.id), payload);
       showToast(`Brano "${payload.title}" aggiornato!`);
@@ -388,6 +422,7 @@ export function App() {
       showToast(`Brano "${payload.title}" aggiunto al repertorio!`);
     }
     setIsSongModalOpen(false);
+    setEditingSong(null);
   };
 
   const handleDeleteSong = async (song) => {
@@ -407,21 +442,60 @@ export function App() {
   };
 
   // PROPOSTE
-  const handleAddProposal = async (e) => {
+  const openNewPropModal = () => {
+    setEditingProp(createEmptyProposalForm(activeMember));
+    setIsPropModalOpen(true);
+  };
+
+  const openEditPropModal = (prop) => {
+    setEditingProp({
+      ...normalizeSongToForm(prop),
+      proposedBy: prop.proposedBy || activeMember,
+      status: prop.status || 'Da provare',
+      votes: prop.votes || {}
+    });
+    setIsPropModalOpen(true);
+  };
+
+  const handleSaveProposal = async (e) => {
     e.preventDefault();
-    if (!user || !newProp.title.trim()) return;
-    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`), {
-      ...newProp, proposedBy: activeMember, votes: { [activeMember]: 'yes' }
-    });
-    await broadcastNotification({
-      type: 'proposal',
-      title: 'Nuova proposta brano',
-      message: `${activeMember} ha proposto "${newProp.title}"${newProp.artist ? ` (${newProp.artist})` : ''}.`,
-      targetTab: 'proposte'
-    });
-    setNewProp({ title: '', artist: '', key: '', link: '', status: 'Da provare' });
+    if (!user || !editingProp?.title?.trim()) return;
+
+    const songFields = buildSongPayload(editingProp);
+    const propPayload = {
+      ...songFields,
+      proposedBy: editingProp.proposedBy || activeMember,
+      status: editingProp.status || 'Da provare'
+    };
+
+    if (editingProp.id) {
+      await updateDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`, editingProp.id),
+        propPayload
+      );
+      if (selectedPropModal?.id === editingProp.id) {
+        setSelectedPropModal({ ...selectedPropModal, ...propPayload });
+      }
+      showToast(`Proposta "${propPayload.title}" aggiornata!`);
+    } else {
+      await addDoc(
+        collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`),
+        {
+          ...propPayload,
+          votes: { [activeMember]: 'yes' }
+        }
+      );
+      await broadcastNotification({
+        type: 'proposal',
+        title: 'Nuova proposta brano',
+        message: `${activeMember} ha proposto "${propPayload.title}"${propPayload.artist ? ` (${propPayload.artist})` : ''}.`,
+        targetTab: 'proposte'
+      });
+      showToast('Proposta inserita e notificata alla band!');
+    }
+
     setIsPropModalOpen(false);
-    showToast('Proposta inserita e notificata alla band!');
+    setEditingProp(null);
   };
 
   const handleVoteProposal = async (prop, voteVal) => {
@@ -434,18 +508,21 @@ export function App() {
   };
 
   const handlePromoteProposal = async (prop) => {
-    if (!user) return;
+    if (!user || !prop?.id) return;
+    const songFields = buildSongPayload(prop);
+    const authorLabel = prop.proposedBy || 'Band';
+    const noteWithOrigin = songFields.notes
+      ? `${songFields.notes} (Promossa da proposta di ${authorLabel})`
+      : `Promossa dalle proposte (proposta da ${authorLabel})`;
+
     await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}songs`), {
-      title: prop.title, artist: prop.artist || '', type: 'V', bpm: null, key: prop.key || '',
-      chords: prop.key || '', bass2: false, acoustic: false, totta: false,
-      fxMarco: 'Echo', fxTotta: '', fxPippo: '', vocalFx: 'Echo',
-      notes: `Promossa dalle proposte (proposta da ${prop.proposedBy})`
+      ...songFields,
+      notes: noteWithOrigin
     });
-    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`, prop.id), {
-      status: 'Promossa a Repertorio'
-    });
-    setSelectedPropModal(null);
-    showToast(`"${prop.title}" promossa ufficialmente nel Repertorio!`);
+
+    await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}proposals`, prop.id));
+    if (selectedPropModal?.id === prop.id) setSelectedPropModal(null);
+    showToast(`"${songFields.title}" promossa in Repertorio e rimossa dalle Nuove proposte!`);
   };
 
   const handleDeleteProposal = async (prop) => {
@@ -1322,50 +1399,65 @@ export function App() {
               </div>
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {filteredSongs.map(song => (
-                  <div key={song.id} className="bg-[#13171F] border border-[#232B38] rounded-2xl p-4 flex flex-col justify-between space-y-3">
-                    <div>
-                      <div className="flex items-start justify-between gap-2">
-                        <div>
-                          <div className="flex items-center gap-2">
-                            <TypeBadge type={song.type} />
-                            <h3 className="font-black text-base text-[#F5F2EB]">{song.title}</h3>
+                {filteredSongs.map(song => {
+                  const songUrl = song.link || song.songLink || '';
+                  return (
+                    <div key={song.id} className="bg-[#13171F] border border-[#232B38] rounded-2xl p-4 flex flex-col justify-between space-y-3">
+                      <div>
+                        <div className="flex items-start justify-between gap-2">
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <TypeBadge type={song.type} />
+                              <h3 className="font-black text-base text-[#F5F2EB]">{song.title}</h3>
+                            </div>
+                            <p className="text-xs text-[#9BA3B0] mt-0.5">{song.artist}</p>
                           </div>
-                          <p className="text-xs text-[#9BA3B0] mt-0.5">{song.artist}</p>
+                          <div className="flex gap-1">
+                            <button onClick={() => openEditSongModal(song)} className="p-1.5 text-[#9BA3B0] hover:text-white"><Edit3 className="w-4 h-4" /></button>
+                            <button onClick={() => handleDeleteSong(song)} className="p-1.5 text-[#697485] hover:text-[#C94A4A]"><Trash2 className="w-4 h-4" /></button>
+                          </div>
                         </div>
-                        <div className="flex gap-1">
-                          <button onClick={() => openEditSongModal(song)} className="p-1.5 text-[#9BA3B0] hover:text-white"><Edit3 className="w-4 h-4" /></button>
-                          <button onClick={() => handleDeleteSong(song)} className="p-1.5 text-[#697485] hover:text-[#C94A4A]"><Trash2 className="w-4 h-4" /></button>
+                        <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-bold">
+                          {song.bpm && <span className="px-2 py-0.5 rounded bg-[#4E7D96]/20 text-[#8EC0DB]">{song.bpm} BPM</span>}
+                          {song.key && <span className="px-2 py-0.5 rounded bg-[#C8A252]/20 text-[#DFBE75]">Ton: {song.key}</span>}
+                          {song.chords && <span className="px-2 py-0.5 rounded bg-[#19202B] text-[#E6C77E]">Acc: {song.chords}</span>}
+                          {song.bass2 && <span className="px-2 py-0.5 rounded bg-[#33566B]/30 text-[#8EC0DB]">Basso 2</span>}
+                          {song.acoustic && <span className="px-2 py-0.5 rounded bg-[#A88234]/30 text-[#E6C77E]">Acustica</span>}
+                          {(song.fxMarco || song.vocalFx) && <span className="px-2 py-0.5 rounded bg-[#C94A4A]/20 text-[#E88D8D]">FX Marco: {song.fxMarco || song.vocalFx}</span>}
+                          {song.fxTotta && <span className="px-2 py-0.5 rounded bg-[#9E3337]/25 text-[#F0A3A3]">FX Totta: {song.fxTotta}</span>}
+                          {song.fxPippo && <span className="px-2 py-0.5 rounded bg-[#6594AD]/20 text-[#9AD0EC]">FX Pippo: {song.fxPippo}</span>}
                         </div>
+                        {songUrl && (
+                          <a
+                            href={songUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-2.5 inline-flex items-center gap-1.5 text-xs font-bold text-[#8EC0DB] hover:text-[#E6C77E] underline underline-offset-2"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                            <span className="truncate max-w-[260px]">Ascolta / Studia brano</span>
+                          </a>
+                        )}
+                        {song.notes && <p className="mt-2 text-xs text-[#9BA3B0] line-clamp-2">{song.notes}</p>}
                       </div>
-                      <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-bold">
-                        {song.bpm && <span className="px-2 py-0.5 rounded bg-[#4E7D96]/20 text-[#8EC0DB]">{song.bpm} BPM</span>}
-                        {song.key && <span className="px-2 py-0.5 rounded bg-[#C8A252]/20 text-[#DFBE75]">Ton: {song.key}</span>}
-                        {song.chords && <span className="px-2 py-0.5 rounded bg-[#19202B] text-[#E6C77E]">Acc: {song.chords}</span>}
-                        {song.bass2 && <span className="px-2 py-0.5 rounded bg-[#33566B]/30 text-[#8EC0DB]">Basso 2</span>}
-                        {song.acoustic && <span className="px-2 py-0.5 rounded bg-[#A88234]/30 text-[#E6C77E]">Acustica</span>}
-                        {(song.fxMarco || song.vocalFx) && <span className="px-2 py-0.5 rounded bg-[#C94A4A]/20 text-[#E88D8D]">FX Marco: {song.fxMarco || song.vocalFx}</span>}
-                        {song.fxTotta && <span className="px-2 py-0.5 rounded bg-[#9E3337]/25 text-[#F0A3A3]">FX Totta: {song.fxTotta}</span>}
-                        {song.fxPippo && <span className="px-2 py-0.5 rounded bg-[#6594AD]/20 text-[#9AD0EC]">FX Pippo: {song.fxPippo}</span>}
-                      </div>
-                      {song.notes && <p className="mt-2 text-xs text-[#9BA3B0] line-clamp-2">{song.notes}</p>}
+                      {quickAddSong === song.id ? (
+                        <select
+                          className="w-full bg-[#08090C] text-xs text-white rounded-lg px-2 py-1.5 border border-[#232B38]"
+                          defaultValue=""
+                          onChange={(e) => { if (e.target.value) handleAddSongToSetlist(song, e.target.value); }}
+                        >
+                          <option value="" disabled>Scegli scaletta...</option>
+                          {setlists.map(sl => <option key={sl.id} value={sl.id}>{sl.name}</option>)}
+                        </select>
+                      ) : (
+                        <button onClick={() => setQuickAddSong(song.id)} className="w-full py-1.5 rounded-xl bg-[#19202B] text-xs font-bold text-[#D4D8DF]">
+                          + Aggiungi a Setlist
+                        </button>
+                      )}
                     </div>
-                    {quickAddSong === song.id ? (
-                      <select
-                        className="w-full bg-[#08090C] text-xs text-white rounded-lg px-2 py-1.5 border border-[#232B38]"
-                        defaultValue=""
-                        onChange={(e) => { if (e.target.value) handleAddSongToSetlist(song, e.target.value); }}
-                      >
-                        <option value="" disabled>Scegli scaletta...</option>
-                        {setlists.map(sl => <option key={sl.id} value={sl.id}>{sl.name}</option>)}
-                      </select>
-                    ) : (
-                      <button onClick={() => setQuickAddSong(song.id)} className="w-full py-1.5 rounded-xl bg-[#19202B] text-xs font-bold text-[#D4D8DF]">
-                        + Aggiungi a Setlist
-                      </button>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
@@ -1381,7 +1473,7 @@ export function App() {
                 <button onClick={() => setPropViewMode(m => m === 'list' ? 'grid' : 'list')} className="px-3 py-2 rounded-xl bg-[#08090C] border border-[#232B38] text-xs font-bold">
                   {propViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
                 </button>
-                <button onClick={() => setIsPropModalOpen(true)} className="px-4 py-2 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black flex items-center gap-1.5">
+                <button onClick={openNewPropModal} className="px-4 py-2 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black flex items-center gap-1.5">
                   <Plus className="w-4 h-4" /> Proponi Brano
                 </button>
               </div>
@@ -1391,18 +1483,41 @@ export function App() {
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
                 {proposals.map((prop, idx) => {
                   const yesCount = Object.values(prop.votes || {}).filter(v => v === 'yes').length;
+                  const propLink = prop.link || prop.songLink || '';
                   return (
                     <div key={prop.id} onClick={() => setSelectedPropModal(prop)} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] cursor-pointer">
-                      <div className="flex items-baseline gap-3 min-w-0">
-                        <span className="text-xs font-bold text-[#697485] w-6 text-right">{idx + 1}.</span>
+                      <div className="flex items-center gap-2.5 min-w-0">
+                        <span className="text-xs font-bold text-[#697485] w-6 text-right shrink-0">{idx + 1}.</span>
+                        <TypeBadge type={prop.type} />
                         <span className="font-black text-sm text-[#F5F2EB] truncate">{prop.title}</span>
                         {prop.artist && <span className="text-xs text-[#9BA3B0] truncate">— {prop.artist}</span>}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
+                        {propLink && (
+                          <a
+                            href={propLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            title="Apri link canzone"
+                            className="p-1.5 text-[#8EC0DB] hover:text-[#E6C77E]"
+                          >
+                            <ExternalLink className="w-4 h-4" />
+                          </a>
+                        )}
                         <span className="text-xs font-bold text-[#8EC0DB] bg-[#4E7D96]/15 px-2 py-0.5 rounded-lg">👍 {yesCount}</span>
                         <button
                           type="button"
+                          onClick={(e) => { e.stopPropagation(); openEditPropModal(prop); }}
+                          title="Modifica proposta"
+                          className="p-1.5 text-[#9BA3B0] hover:text-white"
+                        >
+                          <Edit3 className="w-4 h-4" />
+                        </button>
+                        <button
+                          type="button"
                           onClick={(e) => { e.stopPropagation(); handleDeleteProposal(prop); }}
+                          title="Elimina proposta"
                           className="p-1.5 text-[#697485] hover:text-[#C94A4A]"
                         >
                           <Trash2 className="w-4 h-4" />
@@ -1416,6 +1531,7 @@ export function App() {
               <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                 {proposals.map((prop, idx) => {
                   const yesCount = Object.values(prop.votes || {}).filter(v => v === 'yes').length;
+                  const propLink = prop.link || prop.songLink || '';
                   return (
                     <div
                       key={prop.id}
@@ -1425,18 +1541,44 @@ export function App() {
                       <div>
                         <div className="flex items-start justify-between gap-2">
                           <div>
-                            <span className="text-[11px] font-bold text-[#697485]">#{idx + 1} • {prop.proposedBy || 'Band'}</span>
-                            <h3 className="font-black text-base text-[#F5F2EB] mt-0.5">{prop.title}</h3>
+                            <div className="flex items-center gap-2">
+                              <TypeBadge type={prop.type} />
+                              <span className="text-[11px] font-bold text-[#697485]">#{idx + 1} • {prop.proposedBy || 'Band'}</span>
+                            </div>
+                            <h3 className="font-black text-base text-[#F5F2EB] mt-1">{prop.title}</h3>
                             {prop.artist && <p className="text-xs text-[#9BA3B0]">{prop.artist}</p>}
                           </div>
-                          <button
-                            type="button"
-                            onClick={(e) => { e.stopPropagation(); handleDeleteProposal(prop); }}
-                            className="p-1.5 text-[#697485] hover:text-[#C94A4A]"
-                          >
-                            <Trash2 className="w-4 h-4" />
-                          </button>
+                          <div className="flex items-center gap-1 shrink-0">
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); openEditPropModal(prop); }}
+                              title="Modifica proposta"
+                              className="p-1.5 text-[#9BA3B0] hover:text-white"
+                            >
+                              <Edit3 className="w-4 h-4" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={(e) => { e.stopPropagation(); handleDeleteProposal(prop); }}
+                              title="Elimina proposta"
+                              className="p-1.5 text-[#697485] hover:text-[#C94A4A]"
+                            >
+                              <Trash2 className="w-4 h-4" />
+                            </button>
+                          </div>
                         </div>
+                        {propLink && (
+                          <a
+                            href={propLink}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            onClick={(e) => e.stopPropagation()}
+                            className="mt-2 inline-flex items-center gap-1.5 text-xs font-bold text-[#8EC0DB] hover:text-[#E6C77E] underline underline-offset-2"
+                          >
+                            <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                            <span>Link canzone</span>
+                          </a>
+                        )}
                       </div>
                       <div className="flex items-center justify-between pt-2 border-t border-[#1D2430] text-xs">
                         <span className="font-bold text-[#DFBE75]">{prop.status || 'Da provare'}</span>
@@ -2013,13 +2155,42 @@ export function App() {
       {selectedPropModal && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 space-y-4">
-            <div className="flex justify-between items-start">
+            <div className="flex justify-between items-start gap-2">
               <div>
                 <h3 className="text-lg font-black text-white">{selectedPropModal.title}</h3>
-                <p className="text-xs text-zinc-400">{selectedPropModal.artist} • Proposta da {selectedPropModal.proposedBy}</p>
+                <p className="text-xs text-zinc-400">
+                  {selectedPropModal.artist ? `${selectedPropModal.artist} • ` : ''}Proposta da {selectedPropModal.proposedBy || 'Band'} • {selectedPropModal.status || 'Da provare'}
+                </p>
               </div>
-              <button onClick={() => setSelectedPropModal(null)}><X className="w-5 h-5" /></button>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => {
+                    const target = selectedPropModal;
+                    setSelectedPropModal(null);
+                    openEditPropModal(target);
+                  }}
+                  title="Modifica dettagli proposta"
+                  className="p-1.5 rounded-lg bg-zinc-800 hover:bg-zinc-700 text-amber-400"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+                <button onClick={() => setSelectedPropModal(null)}><X className="w-5 h-5" /></button>
+              </div>
             </div>
+
+            {(selectedPropModal.link || selectedPropModal.songLink) && (
+              <a
+                href={selectedPropModal.link || selectedPropModal.songLink}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1.5 text-xs font-bold text-[#8EC0DB] hover:text-[#E6C77E] underline underline-offset-2"
+              >
+                <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                <span>Apri link canzone per ascoltare / studiare</span>
+              </a>
+            )}
+
             <div className="flex gap-2">
               {['yes', 'maybe', 'no'].map(val => (
                 <button key={val} onClick={() => handleVoteProposal(selectedPropModal, val)} className={`flex-1 py-2 rounded-xl text-xs font-black border ${(selectedPropModal.votes || {})[activeMember] === val ? 'bg-emerald-600 text-white' : 'bg-zinc-950 border-zinc-800 text-zinc-300'}`}>
@@ -2030,9 +2201,7 @@ export function App() {
             <div className="flex justify-between pt-3 border-t border-zinc-800">
               <button onClick={() => handleDeleteProposal(selectedPropModal)} className="px-3 py-2 rounded-xl bg-red-950 text-red-300 text-xs font-bold">Elimina</button>
               <div className="flex gap-2">
-                {selectedPropModal.status !== 'Promossa a Repertorio' && (
-                  <button onClick={() => handlePromoteProposal(selectedPropModal)} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-black">Promuovi</button>
-                )}
+                <button onClick={() => handlePromoteProposal(selectedPropModal)} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-black">Promuovi</button>
                 <button onClick={() => setSelectedPropModal(null)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Chiudi</button>
               </div>
             </div>
@@ -2123,7 +2292,7 @@ export function App() {
               <h3 className="text-lg font-black text-white">
                 {editingSong.id ? 'Modifica Brano' : 'Nuovo Brano'}
               </h3>
-              <button type="button" onClick={() => setIsSongModalOpen(false)} className="text-[#9BA3B0] hover:text-white">
+              <button type="button" onClick={() => { setIsSongModalOpen(false); setEditingSong(null); }} className="text-[#9BA3B0] hover:text-white">
                 <X className="w-5 h-5" />
               </button>
             </div>
@@ -2257,6 +2426,17 @@ export function App() {
               </div>
 
               <div>
+                <label className="block text-[11px] font-bold text-[#8EC0DB] mb-1">🔗 Link Canzone (YouTube, Spotify, ecc.)</label>
+                <input
+                  type="url"
+                  placeholder="https://www.youtube.com/watch?v=... oppure link Spotify / tab"
+                  value={editingSong.link}
+                  onChange={e => setEditingSong({ ...editingSong, link: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div>
                 <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note</label>
                 <textarea
                   rows={3}
@@ -2268,7 +2448,7 @@ export function App() {
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
-                <button type="button" onClick={() => setIsSongModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
+                <button type="button" onClick={() => { setIsSongModalOpen(false); setEditingSong(null); }} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
                 <button type="submit" className="px-5 py-2 rounded-xl bg-[#C94A4A] text-white text-xs font-black">Salva</button>
               </div>
             </form>
@@ -2276,16 +2456,200 @@ export function App() {
         </div>
       )}
 
-      {isPropModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-black text-white">Nuova Proposta ({activeMember})</h3>
-            <form onSubmit={handleAddProposal} className="space-y-3">
-              <input required placeholder="Titolo *" value={newProp.title} onChange={e => setNewProp({ ...newProp, title: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
-              <input placeholder="Artista" value={newProp.artist} onChange={e => setNewProp({ ...newProp, artist: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setIsPropModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-amber-600 text-white text-xs font-black">Inserisci</button>
+      {isPropModalOpen && editingProp && (
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-xl w-full p-6 space-y-4 my-auto">
+            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
+              <h3 className="text-lg font-black text-white">
+                {editingProp.id ? 'Modifica Proposta' : `Nuova Proposta (${activeMember})`}
+              </h3>
+              <button type="button" onClick={() => { setIsPropModalOpen(false); setEditingProp(null); }} className="text-[#9BA3B0] hover:text-white">
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <form onSubmit={handleSaveProposal} className="space-y-3.5">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Titolo *</label>
+                  <input
+                    required
+                    placeholder="Titolo *"
+                    value={editingProp.title}
+                    onChange={e => setEditingProp({ ...editingProp, title: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Artista *</label>
+                  <input
+                    required
+                    placeholder="Artista *"
+                    value={editingProp.artist}
+                    onChange={e => setEditingProp({ ...editingProp, artist: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#DFBE75] mb-1">Proposto da</label>
+                  <select
+                    value={editingProp.proposedBy || activeMember}
+                    onChange={e => setEditingProp({ ...editingProp, proposedBy: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  >
+                    {BAND_MEMBERS.map(m => (
+                      <option key={m.id} value={m.id}>{m.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#DFBE75] mb-1">Stato Proposta</label>
+                  <select
+                    value={editingProp.status || 'Da provare'}
+                    onChange={e => setEditingProp({ ...editingProp, status: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  >
+                    <option value="Da provare">Da provare</option>
+                    <option value="In prova">In prova</option>
+                    <option value="In stand-by">In stand-by</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Tipo</label>
+                  <select
+                    value={editingProp.type}
+                    onChange={e => setEditingProp({ ...editingProp, type: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2.5 py-2 text-sm text-white"
+                  >
+                    <option value="V">V = Veloce</option>
+                    <option value="M">M = Media</option>
+                    <option value="L">L = Lenta</option>
+                    <option value="">- Nessuno</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Tonalità</label>
+                  <input
+                    placeholder="Tonalità"
+                    value={editingProp.key}
+                    onChange={e => setEditingProp({ ...editingProp, key: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Accordi Eseguiti</label>
+                  <input
+                    placeholder="Accordi Eseguiti"
+                    value={editingProp.chords}
+                    onChange={e => setEditingProp({ ...editingProp, chords: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Bpm</label>
+                  <input
+                    type="number"
+                    placeholder="BPM"
+                    value={editingProp.bpm}
+                    onChange={e => setEditingProp({ ...editingProp, bpm: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 pt-1">
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
+                  <span className="text-xs font-bold text-[#8EC0DB]">🎸 Basso 2</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingProp.bass2)}
+                    onChange={e => setEditingProp({ ...editingProp, bass2: e.target.checked })}
+                    className="accent-[#4E7D96] w-4 h-4"
+                  />
+                </label>
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
+                  <span className="text-xs font-bold text-[#DFBE75]">🪕 Chitarra Acustica</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingProp.acoustic)}
+                    onChange={e => setEditingProp({ ...editingProp, acoustic: e.target.checked })}
+                    className="accent-[#C8A252] w-4 h-4"
+                  />
+                </label>
+                <label className="flex items-center justify-between p-2.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
+                  <span className="text-xs font-bold text-[#E88D8D]">🎤 Voce Totta</span>
+                  <input
+                    type="checkbox"
+                    checked={Boolean(editingProp.totta)}
+                    onChange={e => setEditingProp({ ...editingProp, totta: e.target.checked })}
+                    className="accent-[#C94A4A] w-4 h-4"
+                  />
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#E88D8D] mb-1">🎙️ FX Marco</label>
+                  <input
+                    placeholder="FX Marco"
+                    value={editingProp.fxMarco}
+                    onChange={e => setEditingProp({ ...editingProp, fxMarco: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#F0A3A3] mb-1">🎙️ FX Totta</label>
+                  <input
+                    placeholder="FX Totta"
+                    value={editingProp.fxTotta}
+                    onChange={e => setEditingProp({ ...editingProp, fxTotta: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9AD0EC] mb-1">🎙️ FX Pippo</label>
+                  <input
+                    placeholder="FX Pippo"
+                    value={editingProp.fxPippo}
+                    onChange={e => setEditingProp({ ...editingProp, fxPippo: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#8EC0DB] mb-1">🔗 Link Canzone (YouTube, Spotify, ecc.)</label>
+                <input
+                  type="url"
+                  placeholder="https://www.youtube.com/watch?v=... oppure link Spotify / tab"
+                  value={editingProp.link}
+                  onChange={e => setEditingProp({ ...editingProp, link: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note</label>
+                <textarea
+                  rows={3}
+                  placeholder="Note"
+                  value={editingProp.notes}
+                  onChange={e => setEditingProp({ ...editingProp, notes: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white resize-none"
+                />
+              </div>
+
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
+                <button type="button" onClick={() => { setIsPropModalOpen(false); setEditingProp(null); }} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black">
+                  {editingProp.id ? 'Salva Proposta' : 'Inserisci'}
+                </button>
               </div>
             </form>
           </div>
