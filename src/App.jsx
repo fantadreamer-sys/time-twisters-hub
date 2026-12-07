@@ -1343,38 +1343,46 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex flex-col lg:flex-row gap-3">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3.5 top-1/2 -translate-y-1/2" />
+            <div className="flex items-center gap-2">
+              <div className="relative flex-1 min-w-0">
+                <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                 <input
                   type="text"
                   placeholder="Cerca canzone o artista..."
                   value={songSearch}
                   onChange={(e) => setSongSearch(e.target.value)}
-                  className="w-full bg-[#13171F] border border-[#232B38] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F2EB] outline-none"
+                  className="w-full bg-[#13171F] border border-[#232B38] rounded-xl pl-9 pr-8 py-2.5 text-sm text-[#F5F2EB] outline-none focus:border-[#C8A252]"
                 />
-              </div>
-              <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-                {[
-                  { id: 'ALL', label: `Tutte (${songs.length})` },
-                  { id: 'V', label: 'Veloci (V)' },
-                  { id: 'M', label: 'Medie (M)' },
-                  { id: 'L', label: 'Lente (L)' },
-                  { id: 'BASSO2', label: 'Basso 2' },
-                  { id: 'ACUSTICA', label: 'Chitarra Acustica' },
-                  { id: 'TOTTA', label: 'Voce Totta' },
-                ].map(f => (
+                {songSearch && (
                   <button
-                    key={f.id}
-                    onClick={() => setSongFilter(f.id)}
-                    className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border ${
-                      songFilter === f.id ? 'bg-[#C94A4A] text-white border-[#D85B5B]' : 'bg-[#13171F] border-[#232B38] text-[#9BA3B0]'
-                    }`}
+                    type="button"
+                    onClick={() => setSongSearch('')}
+                    title="Pulisci ricerca"
+                    className="text-[#9BA3B0] hover:text-white absolute right-2.5 top-1/2 -translate-y-1/2"
                   >
-                    {f.label}
+                    <X className="w-3.5 h-3.5" />
                   </button>
-                ))}
+                )}
               </div>
+
+              <select
+                aria-label="Filtra repertorio"
+                value={songFilter}
+                onChange={(e) => setSongFilter(e.target.value)}
+                className={`bg-[#13171F] rounded-xl px-3 py-2.5 text-xs sm:text-sm font-bold outline-none shrink-0 max-w-[155px] sm:max-w-[210px] border transition ${
+                  songFilter !== 'ALL'
+                    ? 'border-[#C94A4A] text-[#F5F2EB] bg-[#2A151B]/50'
+                    : 'border-[#232B38] text-[#D4D8DF]'
+                }`}
+              >
+                <option value="ALL">Tutte ({songs.length})</option>
+                <option value="V">Veloci (V)</option>
+                <option value="M">Medie (M)</option>
+                <option value="L">Lente (L)</option>
+                <option value="BASSO2">Basso 2</option>
+                <option value="ACUSTICA">Chitarra Acustica</option>
+                <option value="TOTTA">Voce Totta</option>
+              </select>
             </div>
 
             {songViewMode === 'list' ? (
