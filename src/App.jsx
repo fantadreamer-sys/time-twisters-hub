@@ -16,7 +16,7 @@ import {
   RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink, Clock, SlidersHorizontal, Link2
 } from 'lucide-react';
 
-import { auth, db, appId, COLL_PREFIX } from './config/firebase';
+import { auth, db, appId, COLL_PREFIX, registerPushTokenForMember } from './config/firebase';
 import { BAND_MEMBERS, TimeTwistersEmblem, MemberAvatar, TypeBadge } from './constants/band';
 import { runSeedData } from './data/initialData';
 import { printSetlistA4, triggerDeviceNotification, parseDurationToSeconds, formatSecondsToHMS } from './utils/printSetlist';
@@ -124,7 +124,18 @@ export function App() {
     [activeMember]
   );
 
-  const [activeTab, setActiveTab] = useState('home');
+  const [activeTab, setActiveTab] = useState(() => {
+    if (typeof window !== 'undefined') {
+      const params = new URLSearchParams(window.location.search);
+      const tabFromUrl = params.get('tab');
+      const allowedTabs = ['home', 'repertorio', 'proposte', 'setlist', 'concerti', 'attrezzatura', 'calendario', 'cassa'];
+      if (tabFromUrl && allowedTabs.includes(tabFromUrl)) {
+        return tabFromUrl;
+      }
+    }
+    return 'home';
+  });
+
   const [toast, setToast] = useState(null);
   const [isSeeding, setIsSeeding] = useState(false);
   const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
@@ -193,6 +204,17 @@ export function App() {
     setTimeout(() => setToast(null), 3500);
   };
 
+  useEffect(() => {
+    if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+    const onMessage = (event) => {
+      if (event?.data?.type === 'OPEN_TAB' && event.data.tab) {
+        setActiveTab(event.data.tab);
+      }
+    };
+    navigator.serviceWorker.addEventListener('message', onMessage);
+    return () => navigator.serviceWorker.removeEventListener('message', onMessage);
+  }, []);
+
   const broadcastNotification = async ({ type, title, message, targetTab = 'home' }) => {
     if (!user) return;
     try {
@@ -202,6 +224,19 @@ export function App() {
         createdAt: new Date().toISOString(),
         readBy: [activeMember]
       });
+
+      fetch('/api/send-push', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          title,
+          body: message,
+          targetTab,
+          excludeMember: activeMember,
+          appId,
+          collPrefix: COLL_PREFIX
+        })
+      }).catch((pushErr) => console.error('Push dispatch error:', pushErr));
     } catch (err) {
       console.error('Broadcast notification error:', err);
     }
@@ -1189,9 +1224,16 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => {
+              onClick={async () => {
                 setIsNotifPanelOpen(true);
-                triggerDeviceNotification('Time Twisters Hub', 'Notifiche app attive sul dispositivo!');
+                const res = await registerPushTokenForMember(activeMember);
+                if (res.ok) {
+                  await triggerDeviceNotification('Time Twisters Hub', 'Notifiche push attive su questo dispositivo!');
+                } else if (res.reason === 'denied') {
+                  showToast('Notifiche bloccate: abilitali dalle impostazioni del telefono/browser.', 'info');
+                } else if (res.reason === 'unsupported') {
+                  showToast('Su iPhone/Safari apri l’app da "Aggiungi alla schermata Home" per attivare le notifiche.', 'info');
+                }
               }}
               className="relative p-2.5 rounded-xl bg-[#13171F] hover:bg-[#1C222E] text-[#F5F2EB] border border-[#232B38] transition"
             >
