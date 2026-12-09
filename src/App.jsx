@@ -567,24 +567,11 @@ export function App() {
     await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, activeSetlist.id), { items });
   };
 
-  const toggleItemEncore = async (index) => {
-    if (!user || !activeSetlist) return;
-    const items = [...activeSetlist.items];
-    items[index] = { ...items[index], isEncore: !items[index].isEncore };
-    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, activeSetlist.id), { items });
-  };
-
-  const updateItemStageNote = async (index, note) => {
-    if (!user || !activeSetlist) return;
-    const items = [...activeSetlist.items];
-    items[index] = { ...items[index], stageNote: note };
-    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, activeSetlist.id), { items });
-  };
-
   const removeSetlistItem = async (index) => {
     if (!user || !activeSetlist) return;
     const items = activeSetlist.items.filter((_, idx) => idx !== index);
     await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, activeSetlist.id), { items });
+    showToast('Elemento rimosso dalla scaletta', 'info');
   };
 
   const handleCreateSetlist = async (e) => {
@@ -1717,45 +1704,59 @@ export function App() {
                   <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
                     {(activeSetlist.items || []).map((item, idx) => {
                       const song = songs.find(s => s.id === item.songId);
-                      if (!song) return null;
+                      const isOrphan = !song || !song.title;
                       return (
                         <div
-                          key={`${item.songId}_${idx}`}
-                          className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] transition"
+                          key={`${item.songId || 'empty'}_${idx}`}
+                          className={`px-4 py-3 flex items-center justify-between gap-3 transition ${
+                            isOrphan
+                              ? 'bg-[#3A1D24]/30 hover:bg-[#3A1D24]/45'
+                              : 'hover:bg-[#19202B]'
+                          }`}
                         >
                           <div className="flex items-center gap-3 min-w-0">
                             <span className="text-xs font-bold text-[#697485] w-6 text-right shrink-0">
                               {idx + 1}.
                             </span>
-                            <span className="font-black text-sm sm:text-base text-[#F5F2EB] truncate">
-                              {song.title}
-                            </span>
+                            {isOrphan ? (
+                              <span className="text-xs sm:text-sm font-bold text-[#E88D8D] italic truncate">
+                                [Voce vuota / brano non trovato — ID: {item.songId || 'nessuno'}]
+                              </span>
+                            ) : (
+                              <span className="font-black text-sm sm:text-base text-[#F5F2EB] truncate">
+                                {song.title}
+                              </span>
+                            )}
                           </div>
 
-                          {isEditingSetlistOrder && (
+                          {(isEditingSetlistOrder || isOrphan) && (
                             <div className="flex items-center gap-1.5 shrink-0">
-                              <button
-                                type="button"
-                                onClick={() => moveSetlistItem(idx, -1)}
-                                disabled={idx === 0}
-                                title="Sposta su"
-                                className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
-                              >
-                                <ChevronUp className="w-4 h-4" />
-                              </button>
-                              <button
-                                type="button"
-                                onClick={() => moveSetlistItem(idx, 1)}
-                                disabled={idx === activeSetlist.items.length - 1}
-                                title="Sposta giù"
-                                className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
-                              >
-                                <ChevronDown className="w-4 h-4" />
-                              </button>
+                              {isEditingSetlistOrder && (
+                                <>
+                                  <button
+                                    type="button"
+                                    onClick={() => moveSetlistItem(idx, -1)}
+                                    disabled={idx === 0}
+                                    title="Sposta su"
+                                    className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
+                                  >
+                                    <ChevronUp className="w-4 h-4" />
+                                  </button>
+                                  <button
+                                    type="button"
+                                    onClick={() => moveSetlistItem(idx, 1)}
+                                    disabled={idx === activeSetlist.items.length - 1}
+                                    title="Sposta giù"
+                                    className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
+                                  >
+                                    <ChevronDown className="w-4 h-4" />
+                                  </button>
+                                </>
+                              )}
                               <button
                                 type="button"
                                 onClick={() => removeSetlistItem(idx)}
-                                title="Rimuovi brano"
+                                title="Rimuovi elemento"
                                 className="p-1.5 rounded-lg bg-[#3A1D24]/60 border border-[#C94A4A]/40 text-[#F0A3A3] hover:bg-[#C94A4A] hover:text-white transition"
                               >
                                 <Trash2 className="w-4 h-4" />
@@ -1770,11 +1771,15 @@ export function App() {
                   <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
                     {(activeSetlist.items || []).map((item, idx) => {
                       const song = songs.find(s => s.id === item.songId);
-                      if (!song) return null;
+                      const isOrphan = !song || !song.title;
                       return (
                         <div
-                          key={`${item.songId}_${idx}`}
-                          className="rounded-2xl p-4 bg-[#13171F] border border-[#232B38] flex flex-col justify-between gap-3"
+                          key={`${item.songId || 'empty'}_${idx}`}
+                          className={`rounded-2xl p-4 border flex flex-col justify-between gap-3 ${
+                            isOrphan
+                              ? 'bg-[#3A1D24]/30 border-[#C94A4A]/50'
+                              : 'bg-[#13171F] border-[#232B38]'
+                          }`}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-start gap-2.5 min-w-0">
@@ -1782,48 +1787,61 @@ export function App() {
                                 {idx + 1}.
                               </span>
                               <div className="min-w-0">
-                                <h3 className="font-black text-base text-[#F5F2EB] leading-snug">
-                                  {song.title}
-                                </h3>
-                                <div className="mt-2 flex flex-wrap gap-1.5">
-                                  {song.bass2 && (
-                                    <span className="px-2.5 py-0.5 rounded-lg bg-[#33566B]/35 border border-[#7BB0CC]/40 text-[#8EC0DB] text-xs font-black">
-                                      🎸 Basso 2
-                                    </span>
-                                  )}
-                                  {song.acoustic && (
-                                    <span className="px-2.5 py-0.5 rounded-lg bg-[#A88234]/30 border border-[#E6C77E]/40 text-[#E6C77E] text-xs font-black">
-                                      🪕 Acustica Frise
-                                    </span>
-                                  )}
-                                  {!song.bass2 && !song.acoustic && (
-                                    <span className="text-[11px] text-[#697485]">Nessuna nota Basso 2 / Acustica Frise</span>
-                                  )}
-                                </div>
+                                {isOrphan ? (
+                                  <h3 className="text-sm font-bold text-[#E88D8D] italic leading-snug">
+                                    [Voce vuota / brano non trovato — ID: {item.songId || 'nessuno'}]
+                                  </h3>
+                                ) : (
+                                  <>
+                                    <h3 className="font-black text-base text-[#F5F2EB] leading-snug">
+                                      {song.title}
+                                    </h3>
+                                    <div className="mt-2 flex flex-wrap gap-1.5">
+                                      {song.bass2 && (
+                                        <span className="px-2.5 py-0.5 rounded-lg bg-[#33566B]/35 border border-[#7BB0CC]/40 text-[#8EC0DB] text-xs font-black">
+                                          🎸 Basso 2
+                                        </span>
+                                      )}
+                                      {song.acoustic && (
+                                        <span className="px-2.5 py-0.5 rounded-lg bg-[#A88234]/30 border border-[#E6C77E]/40 text-[#E6C77E] text-xs font-black">
+                                          🪕 Acustica Frise
+                                        </span>
+                                      )}
+                                      {!song.bass2 && !song.acoustic && (
+                                        <span className="text-[11px] text-[#697485]">Nessuna nota Basso 2 / Acustica Frise</span>
+                                      )}
+                                    </div>
+                                  </>
+                                )}
                               </div>
                             </div>
 
-                            {isEditingSetlistOrder && (
+                            {(isEditingSetlistOrder || isOrphan) && (
                               <div className="flex items-center gap-1 shrink-0">
-                                <button
-                                  type="button"
-                                  onClick={() => moveSetlistItem(idx, -1)}
-                                  disabled={idx === 0}
-                                  className="p-1 rounded-lg bg-[#08090C] border border-[#232B38] disabled:opacity-25"
-                                >
-                                  <ChevronUp className="w-4 h-4" />
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() => moveSetlistItem(idx, 1)}
-                                  disabled={idx === activeSetlist.items.length - 1}
-                                  className="p-1 rounded-lg bg-[#08090C] border border-[#232B38] disabled:opacity-25"
-                                >
-                                  <ChevronDown className="w-4 h-4" />
-                                </button>
+                                {isEditingSetlistOrder && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => moveSetlistItem(idx, -1)}
+                                      disabled={idx === 0}
+                                      className="p-1 rounded-lg bg-[#08090C] border border-[#232B38] disabled:opacity-25"
+                                    >
+                                      <ChevronUp className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => moveSetlistItem(idx, 1)}
+                                      disabled={idx === activeSetlist.items.length - 1}
+                                      className="p-1 rounded-lg bg-[#08090C] border border-[#232B38] disabled:opacity-25"
+                                    >
+                                      <ChevronDown className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
                                 <button
                                   type="button"
                                   onClick={() => removeSetlistItem(idx)}
+                                  title="Rimuovi elemento"
                                   className="p-1 rounded-lg bg-[#3A1D24]/60 border border-[#C94A4A]/40 text-[#F0A3A3] hover:bg-[#C94A4A] hover:text-white"
                                 >
                                   <Trash2 className="w-4 h-4" />
