@@ -1977,7 +1977,6 @@ export function App() {
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
                 {concerts.map((concert, idx) => {
                   const isNext = concert.status === 'Prossimo';
-                  const linkedSetlist = setlists.find(s => s.concertId === concert.id);
                   return (
                     <div
                       key={concert.id}
@@ -2004,11 +2003,6 @@ export function App() {
                           <div className="font-black text-sm text-white mt-0.5 leading-snug">
                             {concert.venue}
                           </div>
-                          {linkedSetlist && (
-                            <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#E6C77E]">
-                              <ListMusic className="w-3 h-3" /> {linkedSetlist.name}
-                            </div>
-                          )}
                         </div>
 
                         <div className="hidden sm:flex items-center gap-3 min-w-0 flex-wrap">
@@ -2019,11 +2013,6 @@ export function App() {
                           {concert.city && (
                             <span className="text-xs text-[#9BA3B0] flex items-center gap-1 truncate">
                               <MapPin className="w-3.5 h-3.5 text-[#C94A4A] shrink-0" /> {concert.city}
-                            </span>
-                          )}
-                          {linkedSetlist && (
-                            <span className="text-[11px] font-bold text-[#E6C77E] bg-[#C8A252]/15 border border-[#C8A252]/30 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
-                              <ListMusic className="w-3 h-3" /> {linkedSetlist.name}
                             </span>
                           )}
                         </div>
