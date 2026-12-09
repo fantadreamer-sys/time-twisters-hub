@@ -13,7 +13,7 @@ import {
   Home, Music, Sparkles, ListMusic, Mic2, Calendar as CalendarIcon, Wallet,
   Plus, Search, Edit3, Trash2, Maximize2, Minimize2, Printer, ChevronUp,
   ChevronDown, MapPin, X, RotateCcw, AlertTriangle,
-  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink, Clock, SlidersHorizontal
+  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink, Clock, SlidersHorizontal, Link2
 } from 'lucide-react';
 
 import { auth, db, appId, COLL_PREFIX } from './config/firebase';
@@ -549,6 +549,26 @@ export function App() {
     [setlists, selectedSetlistId]
   );
 
+  const linkedConcertForActiveSetlist = useMemo(
+    () => (activeSetlist?.concertId ? concerts.find(c => c.id === activeSetlist.concertId) || null : null),
+    [activeSetlist, concerts]
+  );
+
+  const handleLinkSetlistToConcert = async (setlistId, concertId) => {
+    if (!user || !setlistId) return;
+    const cleanConcertId = concertId || '';
+    await updateDoc(
+      doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, setlistId),
+      { concertId: cleanConcertId }
+    );
+    if (cleanConcertId) {
+      const c = concerts.find(x => x.id === cleanConcertId);
+      showToast(`Scaletta collegata al concerto "${c?.venue || 'selezionato'}"!`);
+    } else {
+      showToast('Collegamento al concerto rimosso', 'info');
+    }
+  };
+
   const activeSetlistTotalDuration = useMemo(() => {
     if (!activeSetlist?.items?.length) return '00:00:00';
     const totalSec = activeSetlist.items.reduce((acc, item) => {
@@ -578,7 +598,9 @@ export function App() {
     e.preventDefault();
     if (!user || !newSetlistForm.name.trim()) return;
     const ref = await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`), {
-      name: newSetlistForm.name, concertId: newSetlistForm.concertId || '', items: []
+      name: newSetlistForm.name.trim(),
+      concertId: newSetlistForm.concertId || '',
+      items: []
     });
     setSelectedSetlistId(ref.id);
     setIsNewSetlistModalOpen(false);
@@ -1650,52 +1672,93 @@ export function App() {
 
         {activeTab === 'setlist' && (
           <div className="space-y-5">
-            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 flex-wrap">
-                <select
-                  value={activeSetlist?.id || ''}
-                  onChange={(e) => {
-                    setSelectedSetlistId(e.target.value);
-                    setIsEditingSetlistOrder(false);
-                  }}
-                  className="bg-[#08090C] border border-[#232B38] text-white text-sm font-bold rounded-xl px-3.5 py-2.5 flex-1 min-w-[200px] max-w-lg"
-                >
-                  {setlists.map(sl => (
-                    <option key={sl.id} value={sl.id}>{sl.name} ({sl.items?.length || 0} brani)</option>
-                  ))}
-                </select>
-                <button
-                  type="button"
-                  onClick={() => setIsNewSetlistModalOpen(true)}
-                  className="px-3 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold flex items-center gap-1.5 border border-[#232B38] transition"
-                >
-                  <Plus className="w-4 h-4 text-[#C8A252]" /> Nuova Scaletta
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setIsPrintModalOpen(true)}
-                  className="px-3 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold flex items-center gap-1.5 border border-[#232B38] transition"
-                >
-                  <Printer className="w-4 h-4 text-[#C8A252]" /> Stampa A4
-                </button>
+            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col gap-3">
+              <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 flex-wrap">
+                  <select
+                    value={activeSetlist?.id || ''}
+                    onChange={(e) => {
+                      setSelectedSetlistId(e.target.value);
+                      setIsEditingSetlistOrder(false);
+                    }}
+                    className="bg-[#08090C] border border-[#232B38] text-white text-sm font-bold rounded-xl px-3.5 py-2.5 flex-1 min-w-[200px] max-w-lg"
+                  >
+                    {setlists.map(sl => (
+                      <option key={sl.id} value={sl.id}>{sl.name} ({sl.items?.length || 0} brani)</option>
+                    ))}
+                  </select>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setNewSetlistForm({ name: '', concertId: nextConcert?.id || '' });
+                      setIsNewSetlistModalOpen(true);
+                    }}
+                    className="px-3 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold flex items-center gap-1.5 border border-[#232B38] transition"
+                  >
+                    <Plus className="w-4 h-4 text-[#C8A252]" /> Nuova Scaletta
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setIsPrintModalOpen(true)}
+                    className="px-3 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold flex items-center gap-1.5 border border-[#232B38] transition"
+                  >
+                    <Printer className="w-4 h-4 text-[#C8A252]" /> Stampa A4
+                  </button>
+                </div>
+
+                <div className="flex items-center gap-2 flex-wrap">
+                  <button
+                    type="button"
+                    onClick={() => setSetlistViewMode(m => m === 'list' ? 'grid' : 'list')}
+                    className="px-3 py-2.5 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
+                  >
+                    {setlistViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => { setStageMemberFilter(activeMember); setStageMode(true); }}
+                    className="px-4 py-2.5 rounded-xl bg-[#C94A4A] hover:bg-[#d85656] text-white text-sm font-black flex items-center gap-2 transition"
+                  >
+                    <Maximize2 className="w-4 h-4" /> Palco
+                  </button>
+                </div>
               </div>
 
-              <div className="flex items-center gap-2 flex-wrap">
-                <button
-                  type="button"
-                  onClick={() => setSetlistViewMode(m => m === 'list' ? 'grid' : 'list')}
-                  className="px-3 py-2.5 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
-                >
-                  {setlistViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => { setStageMemberFilter(activeMember); setStageMode(true); }}
-                  className="px-4 py-2.5 rounded-xl bg-[#C94A4A] hover:bg-[#d85656] text-white text-sm font-black flex items-center gap-2 transition"
-                >
-                  <Maximize2 className="w-4 h-4" /> Palco
-                </button>
-              </div>
+              {activeSetlist && (
+                <div className="pt-2.5 border-t border-[#1D2430] flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-bold text-[#9BA3B0]">
+                    <Link2 className="w-4 h-4 text-[#C8A252] shrink-0" />
+                    <span>Concerto collegato:</span>
+                  </div>
+                  <div className="flex items-center gap-2 flex-wrap flex-1 sm:max-w-md">
+                    <select
+                      aria-label="Collega scaletta a concerto"
+                      value={activeSetlist.concertId || ''}
+                      onChange={(e) => handleLinkSetlistToConcert(activeSetlist.id, e.target.value)}
+                      className="bg-[#08090C] border border-[#232B38] focus:border-[#C8A252] text-xs font-bold text-[#F5F2EB] rounded-xl px-3 py-2 flex-1 outline-none"
+                    >
+                      <option value="">— Nessun concerto collegato —</option>
+                      {concerts.map(c => (
+                        <option key={c.id} value={c.id}>
+                          {c.venue} {c.date ? `(${new Date(`${c.date}T12:00:00`).toLocaleDateString('it-IT')})` : ''}
+                        </option>
+                      ))}
+                    </select>
+                    {linkedConcertForActiveSetlist && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setSelectedConcertDetail(linkedConcertForActiveSetlist);
+                          setActiveTab('concerti');
+                        }}
+                        className="px-3 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] border border-[#232B38] text-[11px] font-black text-[#E6C77E] transition"
+                      >
+                        Vedi Live
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
             </div>
 
             {activeSetlist && (
@@ -1914,6 +1977,7 @@ export function App() {
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
                 {concerts.map((concert, idx) => {
                   const isNext = concert.status === 'Prossimo';
+                  const linkedSetlist = setlists.find(s => s.concertId === concert.id);
                   return (
                     <div
                       key={concert.id}
@@ -1940,6 +2004,11 @@ export function App() {
                           <div className="font-black text-sm text-white mt-0.5 leading-snug">
                             {concert.venue}
                           </div>
+                          {linkedSetlist && (
+                            <div className="mt-1 inline-flex items-center gap-1 text-[11px] font-bold text-[#E6C77E]">
+                              <ListMusic className="w-3 h-3" /> {linkedSetlist.name}
+                            </div>
+                          )}
                         </div>
 
                         <div className="hidden sm:flex items-center gap-3 min-w-0 flex-wrap">
@@ -1952,19 +2021,20 @@ export function App() {
                               <MapPin className="w-3.5 h-3.5 text-[#C94A4A] shrink-0" /> {concert.city}
                             </span>
                           )}
+                          {linkedSetlist && (
+                            <span className="text-[11px] font-bold text-[#E6C77E] bg-[#C8A252]/15 border border-[#C8A252]/30 px-2 py-0.5 rounded-md inline-flex items-center gap-1">
+                              <ListMusic className="w-3 h-3" /> {linkedSetlist.name}
+                            </span>
+                          )}
                         </div>
                       </div>
 
                       <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-                        <span
-                          className={`text-[11px] font-black uppercase px-2.5 py-0.5 rounded-lg border ${
-                            isNext
-                              ? 'bg-[#3A1D24] text-[#FF7B7B] border-[#C94A4A] animate-pulse'
-                              : 'bg-[#19202B] text-[#D4D8DF] border-[#232B38]'
-                          }`}
-                        >
-                          {concert.status}
-                        </span>
+                        {isNext && (
+                          <span className="text-[11px] font-black uppercase px-2.5 py-0.5 rounded-lg border bg-[#3A1D24] text-[#FF7B7B] border-[#C94A4A] animate-pulse">
+                            PROSSIMO
+                          </span>
+                        )}
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); openEditConcertModal(concert); }}
@@ -1990,6 +2060,7 @@ export function App() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {concerts.map(concert => {
                   const isNext = concert.status === 'Prossimo';
+                  const linkedSetlist = setlists.find(s => s.concertId === concert.id);
                   return (
                     <div
                       key={concert.id}
@@ -2001,20 +2072,21 @@ export function App() {
                           <span className="text-xs font-bold text-[#C8A252]">
                             {new Date(`${concert.date}T12:00:00`).toLocaleDateString('it-IT')}
                           </span>
-                          <span
-                            className={`text-[11px] font-black uppercase px-2 py-0.5 rounded-md border ${
-                              isNext
-                                ? 'bg-[#3A1D24] text-[#FF7B7B] border-[#C94A4A] animate-pulse'
-                                : 'text-[#9BA3B0] border-transparent'
-                            }`}
-                          >
-                            {concert.status}
-                          </span>
+                          {isNext && (
+                            <span className="text-[11px] font-black uppercase px-2 py-0.5 rounded-md border bg-[#3A1D24] text-[#FF7B7B] border-[#C94A4A] animate-pulse">
+                              PROSSIMO
+                            </span>
+                          )}
                         </div>
                         <h3 className="text-lg font-black text-white mt-1.5">{concert.venue}</h3>
                         {concert.city && (
                           <p className="text-xs text-[#9BA3B0] flex items-center gap-1 mt-0.5">
                             <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {concert.city}
+                          </p>
+                        )}
+                        {linkedSetlist && (
+                          <p className="text-xs font-bold text-[#E6C77E] flex items-center gap-1.5 mt-2">
+                            <ListMusic className="w-3.5 h-3.5 text-[#C8A252]" /> Scaletta: {linkedSetlist.name}
                           </p>
                         )}
                       </div>
@@ -2476,66 +2548,95 @@ export function App() {
         </div>
       )}
 
-      {selectedConcertDetail && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
-            <div className="flex justify-between items-start gap-2">
-              <div>
-                <span className="text-xs font-bold text-[#C8A252]">
-                  {new Date(`${selectedConcertDetail.date}T12:00:00`).toLocaleDateString('it-IT', {
-                    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
-                  })}
-                </span>
-                <h3 className="text-xl font-black text-white mt-0.5">{selectedConcertDetail.venue}</h3>
-                {selectedConcertDetail.city && (
-                  <p className="text-xs text-[#9BA3B0] flex items-center gap-1 mt-1">
-                    <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {selectedConcertDetail.city}
-                  </p>
+      {selectedConcertDetail && (() => {
+        const linkedSetlist = setlists.find(s => s.concertId === selectedConcertDetail.id);
+        return (
+          <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+            <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
+              <div className="flex justify-between items-start gap-2">
+                <div>
+                  <span className="text-xs font-bold text-[#C8A252]">
+                    {new Date(`${selectedConcertDetail.date}T12:00:00`).toLocaleDateString('it-IT', {
+                      weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                    })}
+                  </span>
+                  <h3 className="text-xl font-black text-white mt-0.5">{selectedConcertDetail.venue}</h3>
+                  {selectedConcertDetail.city && (
+                    <p className="text-xs text-[#9BA3B0] flex items-center gap-1 mt-1">
+                      <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {selectedConcertDetail.city}
+                    </p>
+                  )}
+                </div>
+                <button onClick={() => setSelectedConcertDetail(null)} className="text-[#9BA3B0] hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="bg-[#08090C] border border-[#232B38] p-3 rounded-xl flex items-center justify-between gap-2">
+                <div className="text-xs min-w-0">
+                  <span className="text-[#9BA3B0] font-bold block">Scaletta collegata</span>
+                  {linkedSetlist ? (
+                    <span className="text-[#E6C77E] font-black truncate block mt-0.5">
+                      {linkedSetlist.name} ({linkedSetlist.items?.length || 0} brani)
+                    </span>
+                  ) : (
+                    <span className="text-[#697485] italic block mt-0.5">Nessuna scaletta collegata</span>
+                  )}
+                </div>
+                {linkedSetlist && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedSetlistId(linkedSetlist.id);
+                      setSelectedConcertDetail(null);
+                      setActiveTab('setlist');
+                    }}
+                    className="px-3 py-1.5 rounded-lg bg-[#19202B] hover:bg-[#232C3B] text-xs font-black text-[#E6C77E] border border-[#232B38] shrink-0"
+                  >
+                    Apri Scaletta
+                  </button>
                 )}
               </div>
-              <button onClick={() => setSelectedConcertDetail(null)} className="text-[#9BA3B0] hover:text-white">
-                <X className="w-5 h-5" />
-              </button>
-            </div>
 
-            {selectedConcertDetail.notes && (
-              <p className="text-xs text-[#D4D8DF] bg-[#08090C] border border-[#232B38] p-3 rounded-xl">
-                {selectedConcertDetail.notes}
-              </p>
-            )}
+              {selectedConcertDetail.notes && (
+                <p className="text-xs text-[#D4D8DF] bg-[#08090C] border border-[#232B38] p-3 rounded-xl">
+                  {selectedConcertDetail.notes}
+                </p>
+              )}
 
-            <div className="flex items-center justify-between pt-3 border-t border-[#1D2430]">
-              <button
-                type="button"
-                onClick={() => handleDeleteConcert(selectedConcertDetail)}
-                className="px-3.5 py-2 rounded-xl bg-[#3A1D24] hover:bg-[#C94A4A] text-[#F0A3A3] hover:text-white text-xs font-bold flex items-center gap-1.5 transition"
-              >
-                <Trash2 className="w-3.5 h-3.5" /> Elimina
-              </button>
-              <div className="flex gap-2">
+              <div className="flex items-center justify-between pt-3 border-t border-[#1D2430]">
                 <button
                   type="button"
-                  onClick={() => {
-                    const target = selectedConcertDetail;
-                    setSelectedConcertDetail(null);
-                    openEditConcertModal(target);
-                  }}
-                  className="px-4 py-2 rounded-xl bg-[#4E7D96] hover:bg-[#5E91AC] text-white text-xs font-black flex items-center gap-1.5 transition"
+                  onClick={() => handleDeleteConcert(selectedConcertDetail)}
+                  className="px-3.5 py-2 rounded-xl bg-[#3A1D24] hover:bg-[#C94A4A] text-[#F0A3A3] hover:text-white text-xs font-bold flex items-center gap-1.5 transition"
                 >
-                  <Edit3 className="w-3.5 h-3.5" /> Modifica
+                  <Trash2 className="w-3.5 h-3.5" /> Elimina
                 </button>
-                <button
-                  type="button"
-                  onClick={() => setSelectedConcertDetail(null)}
-                  className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
-                >
-                  Chiudi
-                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = selectedConcertDetail;
+                      setSelectedConcertDetail(null);
+                      openEditConcertModal(target);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#4E7D96] hover:bg-[#5E91AC] text-white text-xs font-black flex items-center gap-1.5 transition"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" /> Modifica
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedConcertDetail(null)}
+                    className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
+                  >
+                    Chiudi
+                  </button>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      )}
+        );
+      })()}
 
       {activeMember === 'Marco' && isResetConfirmOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
@@ -2943,13 +3044,37 @@ export function App() {
 
       {isNewSetlistModalOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-zinc-700 rounded-2xl max-w-md w-full p-6 space-y-4">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
             <h3 className="text-lg font-black text-white">Nuova Scaletta</h3>
-            <form onSubmit={handleCreateSetlist} className="space-y-3">
-              <input required placeholder="Nome scaletta *" value={newSetlistForm.name} onChange={e => setNewSetlistForm({ ...newSetlistForm, name: e.target.value })} className="w-full bg-zinc-950 border border-zinc-800 rounded-xl px-3 py-2 text-sm text-white" />
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setIsNewSetlistModalOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-red-600 text-white text-xs font-black">Crea</button>
+            <form onSubmit={handleCreateSetlist} className="space-y-3.5">
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Nome scaletta *</label>
+                <input
+                  required
+                  placeholder="Es. Scaletta Live 19 Dicembre *"
+                  value={newSetlistForm.name}
+                  onChange={e => setNewSetlistForm({ ...newSetlistForm, name: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#C8A252] mb-1">Collega a concerto (opzionale)</label>
+                <select
+                  value={newSetlistForm.concertId}
+                  onChange={e => setNewSetlistForm({ ...newSetlistForm, concertId: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                >
+                  <option value="">— Nessun concerto —</option>
+                  {concerts.map(c => (
+                    <option key={c.id} value={c.id}>
+                      {c.venue} {c.date ? `(${new Date(`${c.date}T12:00:00`).toLocaleDateString('it-IT')})` : ''}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setIsNewSetlistModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-[#C94A4A] text-white text-xs font-black">Crea</button>
               </div>
             </form>
           </div>
