@@ -13,13 +13,13 @@ import {
   Home, Music, Sparkles, ListMusic, Mic2, Calendar as CalendarIcon, Wallet,
   Plus, Search, Edit3, Trash2, Maximize2, Minimize2, Printer, ChevronUp,
   ChevronDown, MapPin, X, RotateCcw, AlertTriangle,
-  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink
+  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink, Clock, SlidersHorizontal
 } from 'lucide-react';
 
 import { auth, db, appId, COLL_PREFIX } from './config/firebase';
 import { BAND_MEMBERS, TimeTwistersEmblem, MemberAvatar, TypeBadge } from './constants/band';
 import { runSeedData } from './data/initialData';
-import { printSetlistA4, triggerDeviceNotification } from './utils/printSetlist';
+import { printSetlistA4, triggerDeviceNotification, parseDurationToSeconds, formatSecondsToHMS } from './utils/printSetlist';
 import CalendarioTab from './components/tabs/CalendarioTab';
 
 const GEAR_CATEGORIES = [
@@ -48,6 +48,7 @@ const createEmptySongForm = () => ({
   key: '',
   chords: '',
   bpm: '',
+  duration: '',
   bass2: false,
   acoustic: false,
   totta: false,
@@ -70,6 +71,7 @@ const normalizeSongToForm = (song) => ({
   artist: song.artist || '',
   type: song.type ?? 'V',
   bpm: song.bpm || '',
+  duration: song.duration || '',
   key: song.key || '',
   chords: song.chords || '',
   bass2: Boolean(song.bass2),
@@ -153,6 +155,8 @@ export function App() {
   const [selectedPropModal, setSelectedPropModal] = useState(null);
 
   const [selectedSetlistId, setSelectedSetlistId] = useState('set_191226');
+  const [setlistViewMode, setSetlistViewMode] = useState('list');
+  const [isEditingSetlistOrder, setIsEditingSetlistOrder] = useState(false);
   const [stageMode, setStageMode] = useState(false);
   const [stageMemberFilter, setStageMemberFilter] = useState('ALL');
   const [isNewSetlistModalOpen, setIsNewSetlistModalOpen] = useState(false);
@@ -367,6 +371,7 @@ export function App() {
         (s.artist || '').toLowerCase().includes(q) ||
         (s.key && s.key.toLowerCase().includes(q)) ||
         (s.chords && s.chords.toLowerCase().includes(q)) ||
+        (s.duration && s.duration.toLowerCase().includes(q)) ||
         (s.fxMarco && s.fxMarco.toLowerCase().includes(q)) ||
         (s.fxTotta && s.fxTotta.toLowerCase().includes(q)) ||
         (s.fxPippo && s.fxPippo.toLowerCase().includes(q)) ||
@@ -403,6 +408,7 @@ export function App() {
       key: (form.key || '').trim(),
       chords: (form.chords || '').trim(),
       bpm: form.bpm !== '' && form.bpm !== null && form.bpm !== undefined ? Number(form.bpm) : null,
+      duration: (form.duration || '').trim(),
       bass2: Boolean(form.bass2),
       acoustic: Boolean(form.acoustic),
       totta: Boolean(form.totta),
@@ -542,6 +548,15 @@ export function App() {
     () => setlists.find(s => s.id === selectedSetlistId) || setlists.find(s => s.id === 'set_191226') || setlists[0] || null,
     [setlists, selectedSetlistId]
   );
+
+  const activeSetlistTotalDuration = useMemo(() => {
+    if (!activeSetlist?.items?.length) return '00:00:00';
+    const totalSec = activeSetlist.items.reduce((acc, item) => {
+      const song = songs.find(s => s.id === item.songId);
+      return acc + parseDurationToSeconds(song?.duration);
+    }, 0);
+    return formatSecondsToHMS(totalSec);
+  }, [activeSetlist, songs]);
 
   const moveSetlistItem = async (index, direction) => {
     if (!user || !activeSetlist) return;
@@ -1071,6 +1086,7 @@ export function App() {
                         </div>
                         <p className="text-base md:text-lg text-[#9BA3B0] font-semibold mt-1">
                           {song.artist}
+                          {song.duration && <span className="ml-3 text-[#8EC0DB] font-bold">⏱️ {song.duration}</span>}
                           {item.stageNote && <span className="ml-3 text-[#C8A252] font-bold">— ⚡ {item.stageNote}</span>}
                           {song.notes && <span className="ml-3 text-[#D4D8DF] font-medium">— 📝 {song.notes}</span>}
                         </p>
@@ -1417,7 +1433,14 @@ export function App() {
                         <span className="text-xs text-[#9BA3B0] truncate">— {song.artist}</span>
                       )}
                     </div>
-                    <Edit3 className="w-4 h-4 text-[#9BA3B0] shrink-0" />
+                    <div className="flex items-center gap-2.5 shrink-0">
+                      {song.duration && (
+                        <span className="text-xs font-bold text-[#8EC0DB] bg-[#4E7D96]/15 px-2 py-0.5 rounded-md">
+                          {song.duration}
+                        </span>
+                      )}
+                      <Edit3 className="w-4 h-4 text-[#9BA3B0]" />
+                    </div>
                   </div>
                 ))}
               </div>
@@ -1442,6 +1465,7 @@ export function App() {
                           </div>
                         </div>
                         <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-bold">
+                          {song.duration && <span className="px-2 py-0.5 rounded bg-[#4E7D96]/25 text-[#9AD0EC]">⏱️ {song.duration}</span>}
                           {song.bpm && <span className="px-2 py-0.5 rounded bg-[#4E7D96]/20 text-[#8EC0DB]">{song.bpm} BPM</span>}
                           {song.key && <span className="px-2 py-0.5 rounded bg-[#C8A252]/20 text-[#DFBE75]">Ton: {song.key}</span>}
                           {song.chords && <span className="px-2 py-0.5 rounded bg-[#19202B] text-[#E6C77E]">Acc: {song.chords}</span>}
@@ -1640,68 +1664,199 @@ export function App() {
         {activeTab === 'setlist' && (
           <div className="space-y-5">
             <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-              <div className="flex flex-col sm:flex-row sm:items-center gap-3 flex-1">
+              <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 flex-wrap">
                 <select
                   value={activeSetlist?.id || ''}
-                  onChange={(e) => setSelectedSetlistId(e.target.value)}
-                  className="bg-[#08090C] border border-[#232B38] text-white text-sm font-bold rounded-xl px-3.5 py-2.5 flex-1 max-w-lg"
+                  onChange={(e) => {
+                    setSelectedSetlistId(e.target.value);
+                    setIsEditingSetlistOrder(false);
+                  }}
+                  className="bg-[#08090C] border border-[#232B38] text-white text-sm font-bold rounded-xl px-3.5 py-2.5 flex-1 min-w-[200px] max-w-lg"
                 >
                   {setlists.map(sl => (
                     <option key={sl.id} value={sl.id}>{sl.name} ({sl.items?.length || 0} brani)</option>
                   ))}
                 </select>
-                <button onClick={() => setIsNewSetlistModalOpen(true)} className="px-3 py-2.5 rounded-xl bg-[#19202B] text-xs font-bold flex items-center gap-1.5 border border-[#232B38]">
+                <button
+                  type="button"
+                  onClick={() => setIsNewSetlistModalOpen(true)}
+                  className="px-3 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold flex items-center gap-1.5 border border-[#232B38] transition"
+                >
                   <Plus className="w-4 h-4 text-[#C8A252]" /> Nuova Scaletta
                 </button>
-              </div>
-              <div className="flex items-center gap-2">
-                <button onClick={() => setIsPrintModalOpen(true)} className="px-3.5 py-2.5 rounded-xl bg-[#19202B] text-xs font-bold flex items-center gap-2 border border-[#232B38]">
+                <button
+                  type="button"
+                  onClick={() => setIsPrintModalOpen(true)}
+                  className="px-3 py-2.5 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold flex items-center gap-1.5 border border-[#232B38] transition"
+                >
                   <Printer className="w-4 h-4 text-[#C8A252]" /> Stampa A4
                 </button>
-                <button onClick={() => { setStageMemberFilter(activeMember); setStageMode(true); }} className="px-4 py-2.5 rounded-xl bg-[#C94A4A] text-white text-sm font-black flex items-center gap-2">
-                  <Maximize2 className="w-4 h-4" /> Palco ({activeMember})
+              </div>
+
+              <div className="flex items-center gap-2 flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setSetlistViewMode(m => m === 'list' ? 'grid' : 'list')}
+                  className="px-3 py-2.5 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
+                >
+                  {setlistViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setStageMemberFilter(activeMember); setStageMode(true); }}
+                  className="px-4 py-2.5 rounded-xl bg-[#C94A4A] hover:bg-[#d85656] text-white text-sm font-black flex items-center gap-2 transition"
+                >
+                  <Maximize2 className="w-4 h-4" /> Palco
                 </button>
               </div>
             </div>
 
             {activeSetlist && (
-              <div className="space-y-2.5">
-                {(activeSetlist.items || []).map((item, idx) => {
-                  const song = songs.find(s => s.id === item.songId);
-                  if (!song) return null;
-                  return (
-                    <div key={`${item.songId}_${idx}`} className="rounded-2xl p-3.5 bg-[#13171F] border border-[#232B38] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                      <div className="flex items-center gap-3">
-                        <div className="flex flex-col">
-                          <button onClick={() => moveSetlistItem(idx, -1)} disabled={idx === 0} className="disabled:opacity-20"><ChevronUp className="w-4 h-4" /></button>
-                          <span className="text-sm font-black text-[#9BA3B0] text-center">{idx + 1}</span>
-                          <button onClick={() => moveSetlistItem(idx, 1)} disabled={idx === activeSetlist.items.length - 1} className="disabled:opacity-20"><ChevronDown className="w-4 h-4" /></button>
-                        </div>
-                        <div>
-                          <div className="flex items-center gap-2 flex-wrap">
-                            <TypeBadge type={item.customType || song.type} />
-                            <span className="font-black text-base text-[#F5F2EB]">{song.title}</span>
-                            <span className="text-xs text-[#9BA3B0]">— {song.artist}</span>
+              <>
+                {setlistViewMode === 'list' ? (
+                  <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
+                    {(activeSetlist.items || []).map((item, idx) => {
+                      const song = songs.find(s => s.id === item.songId);
+                      if (!song) return null;
+                      return (
+                        <div
+                          key={`${item.songId}_${idx}`}
+                          className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] transition"
+                        >
+                          <div className="flex items-center gap-3 min-w-0">
+                            <span className="text-xs font-bold text-[#697485] w-6 text-right shrink-0">
+                              {idx + 1}.
+                            </span>
+                            <span className="font-black text-sm sm:text-base text-[#F5F2EB] truncate">
+                              {song.title}
+                            </span>
                           </div>
-                          <input
-                            type="text"
-                            value={item.stageNote || ''}
-                            onChange={(e) => updateItemStageNote(idx, e.target.value)}
-                            placeholder="Nota palco..."
-                            className="mt-1 bg-[#08090C] border border-[#232B38] rounded-lg px-2.5 py-1 text-xs text-[#DFBE75] w-full sm:w-80"
-                          />
+
+                          {isEditingSetlistOrder && (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => moveSetlistItem(idx, -1)}
+                                disabled={idx === 0}
+                                title="Sposta su"
+                                className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
+                              >
+                                <ChevronUp className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => moveSetlistItem(idx, 1)}
+                                disabled={idx === activeSetlist.items.length - 1}
+                                title="Sposta giù"
+                                className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
+                              >
+                                <ChevronDown className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => removeSetlistItem(idx)}
+                                title="Rimuovi brano"
+                                className="p-1.5 rounded-lg bg-[#3A1D24]/60 border border-[#C94A4A]/40 text-[#F0A3A3] hover:bg-[#C94A4A] hover:text-white transition"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
+                          )}
                         </div>
-                      </div>
-                      <div className="flex items-center gap-2 flex-wrap">
-                        {song.bpm && <span className="px-2.5 py-1 rounded-lg bg-[#4E7D96]/20 text-[#8EC0DB] text-xs font-black">{song.bpm} BPM</span>}
-                        {song.key && <span className="px-2.5 py-1 rounded-lg bg-[#C8A252]/15 text-[#DFBE75] text-xs font-black">Ton: {song.key}</span>}
-                        <button onClick={() => toggleItemEncore(idx)} className={`px-2.5 py-1 rounded-lg text-xs font-black border ${item.isEncore ? 'bg-[#C94A4A] text-white' : 'bg-[#19202B] border-[#232B38] text-[#9BA3B0]'}`}>BIS</button>
-                        <button onClick={() => removeSetlistItem(idx)} className="p-1.5 text-[#697485] hover:text-[#C94A4A]"><Trash2 className="w-4 h-4" /></button>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-3.5">
+                    {(activeSetlist.items || []).map((item, idx) => {
+                      const song = songs.find(s => s.id === item.songId);
+                      if (!song) return null;
+                      return (
+                        <div
+                          key={`${item.songId}_${idx}`}
+                          className="rounded-2xl p-4 bg-[#13171F] border border-[#232B38] flex flex-col justify-between gap-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex items-start gap-2.5 min-w-0">
+                              <span className="text-xs font-black text-[#C8A252] pt-0.5 shrink-0">
+                                {idx + 1}.
+                              </span>
+                              <div className="min-w-0">
+                                <h3 className="font-black text-base text-[#F5F2EB] leading-snug">
+                                  {song.title}
+                                </h3>
+                                <div className="mt-2 flex flex-wrap gap-1.5">
+                                  {song.bass2 && (
+                                    <span className="px-2.5 py-0.5 rounded-lg bg-[#33566B]/35 border border-[#7BB0CC]/40 text-[#8EC0DB] text-xs font-black">
+                                      🎸 Basso 2
+                                    </span>
+                                  )}
+                                  {song.acoustic && (
+                                    <span className="px-2.5 py-0.5 rounded-lg bg-[#A88234]/30 border border-[#E6C77E]/40 text-[#E6C77E] text-xs font-black">
+                                      🪕 Acustica Frise
+                                    </span>
+                                  )}
+                                  {!song.bass2 && !song.acoustic && (
+                                    <span className="text-[11px] text-[#697485]">Nessuna nota Basso 2 / Acustica Frise</span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+
+                            {isEditingSetlistOrder && (
+                              <div className="flex items-center gap-1 shrink-0">
+                                <button
+                                  type="button"
+                                  onClick={() => moveSetlistItem(idx, -1)}
+                                  disabled={idx === 0}
+                                  className="p-1 rounded-lg bg-[#08090C] border border-[#232B38] disabled:opacity-25"
+                                >
+                                  <ChevronUp className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => moveSetlistItem(idx, 1)}
+                                  disabled={idx === activeSetlist.items.length - 1}
+                                  className="p-1 rounded-lg bg-[#08090C] border border-[#232B38] disabled:opacity-25"
+                                >
+                                  <ChevronDown className="w-4 h-4" />
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => removeSetlistItem(idx)}
+                                  className="p-1 rounded-lg bg-[#3A1D24]/60 border border-[#C94A4A]/40 text-[#F0A3A3] hover:bg-[#C94A4A] hover:text-white"
+                                >
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2 text-sm font-black text-[#E6C77E]">
+                    <Clock className="w-4 h-4 text-[#C8A252] shrink-0" />
+                    <span>Durata Totale: ({activeSetlistTotalDuration})</span>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={() => setIsEditingSetlistOrder(v => !v)}
+                    className={`px-4 py-2 rounded-xl text-xs font-black flex items-center gap-2 border transition self-start sm:self-auto ${
+                      isEditingSetlistOrder
+                        ? 'bg-[#C8A252] text-[#08090C] border-[#E6C77E]'
+                        : 'bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB] border-[#232B38]'
+                    }`}
+                  >
+                    <SlidersHorizontal className="w-3.5 h-3.5" />
+                    <span>{isEditingSetlistOrder ? 'Fine Modifica Setlist' : 'Modifica Setlist'}</span>
+                  </button>
+                </div>
+              </>
             )}
           </div>
         )}
@@ -1752,7 +1907,6 @@ export function App() {
                           {idx + 1}.
                         </span>
 
-                        {/* Mobile: data + località in alto, nome concerto in grassetto sotto */}
                         <div className="sm:hidden min-w-0 flex-1">
                           <div className="flex items-center justify-between gap-2 text-xs">
                             <span className="font-bold text-[#C8A252] shrink-0">
@@ -1770,7 +1924,6 @@ export function App() {
                           </div>
                         </div>
 
-                        {/* Desktop / Tablet: riga singola */}
                         <div className="hidden sm:flex items-center gap-3 min-w-0 flex-wrap">
                           <span className="text-xs font-bold text-[#C8A252] shrink-0">
                             {new Date(`${concert.date}T12:00:00`).toLocaleDateString('it-IT')}
@@ -1894,45 +2047,6 @@ export function App() {
               </button>
             </div>
 
-            <div className="flex items-center gap-1.5 overflow-x-auto pb-1">
-              <button
-                type="button"
-                onClick={() => setGearOwnerFilter('ALL')}
-                className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
-                  gearOwnerFilter === 'ALL'
-                    ? 'bg-[#C94A4A] text-white border-[#D85B5B]'
-                    : 'bg-[#13171F] border-[#232B38] text-[#9BA3B0] hover:text-white'
-                }`}
-              >
-                Tutta ({gearItems.length})
-              </button>
-              <button
-                type="button"
-                onClick={() => setGearOwnerFilter('BAND')}
-                className={`px-3 py-2 rounded-xl text-xs font-black whitespace-nowrap border transition ${
-                  gearOwnerFilter === 'BAND'
-                    ? 'bg-[#4E7D96] text-white border-[#679AB5]'
-                    : 'bg-[#13171F] border-[#232B38] text-[#8EC0DB] hover:text-white'
-                }`}
-              >
-                🎛️ Band (Comune)
-              </button>
-              {BAND_MEMBERS.map(m => (
-                <button
-                  key={m.id}
-                  type="button"
-                  onClick={() => setGearOwnerFilter(m.id)}
-                  className={`px-3 py-2 rounded-xl text-xs font-bold whitespace-nowrap border transition ${
-                    gearOwnerFilter === m.id
-                      ? `${m.color} text-white border-white/40`
-                      : 'bg-[#13171F] border-[#232B38] text-[#9BA3B0] hover:text-white'
-                  }`}
-                >
-                  {m.name}
-                </button>
-              ))}
-            </div>
-
             <div className="flex flex-col lg:flex-row gap-3">
               <div className="relative flex-1">
                 <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3.5 top-1/2 -translate-y-1/2" />
@@ -1946,6 +2060,20 @@ export function App() {
               </div>
 
               <select
+                aria-label="Filtra proprietario attrezzatura"
+                value={gearOwnerFilter}
+                onChange={(e) => setGearOwnerFilter(e.target.value)}
+                className="bg-[#13171F] border border-[#232B38] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#F5F2EB] outline-none"
+              >
+                <option value="ALL">Tutta ({gearItems.length})</option>
+                <option value="BAND">🎛️ Band (Comune)</option>
+                {BAND_MEMBERS.map(m => (
+                  <option key={m.id} value={m.id}>{m.name}</option>
+                ))}
+              </select>
+
+              <select
+                aria-label="Filtra categoria attrezzatura"
                 value={gearCategoryFilter}
                 onChange={(e) => setGearCategoryFilter(e.target.value)}
                 className="bg-[#13171F] border border-[#232B38] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#F5F2EB] outline-none"
@@ -2112,14 +2240,22 @@ export function App() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
-              <div className="flex gap-2">
-                {['ALL', '2025', '2026'].map(yr => (
-                  <button key={yr} onClick={() => setFinanceYearFilter(yr)} className={`px-3 py-1.5 rounded-xl text-xs font-bold ${financeYearFilter === yr ? 'bg-[#C94A4A] text-white' : 'bg-[#08090C] text-[#9BA3B0]'}`}>
-                    {yr === 'ALL' ? 'Tutti' : yr}
-                  </button>
-                ))}
-              </div>
+            <div className="flex items-center justify-between gap-2 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
+              <select
+                aria-label="Filtra anno cassa"
+                value={financeYearFilter}
+                onChange={(e) => setFinanceYearFilter(e.target.value)}
+                className={`bg-[#08090C] rounded-xl px-3.5 py-2 text-xs sm:text-sm font-bold outline-none border transition ${
+                  financeYearFilter !== 'ALL'
+                    ? 'border-[#C94A4A] text-[#F5F2EB] bg-[#2A151B]/50'
+                    : 'border-[#232B38] text-[#D4D8DF]'
+                }`}
+              >
+                <option value="ALL">Tutti</option>
+                <option value="2025">2025</option>
+                <option value="2026">2026</option>
+              </select>
+
               <button onClick={() => setIsFinanceModalOpen(true)} className="px-4 py-2 rounded-xl bg-[#4E7D96] text-white text-xs font-bold flex items-center gap-1.5">
                 <Plus className="w-4 h-4" /> Nuovo Movimento
               </button>
@@ -2434,7 +2570,7 @@ export function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Tipo</label>
                   <select
@@ -2458,21 +2594,30 @@ export function App() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Accordi Eseguiti</label>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Accordi</label>
                   <input
-                    placeholder="Accordi Eseguiti"
+                    placeholder="Accordi"
                     value={editingSong.chords}
                     onChange={e => setEditingSong({ ...editingSong, chords: e.target.value })}
                     className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Bpm</label>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">BPM</label>
                   <input
                     type="number"
                     placeholder="BPM"
                     value={editingSong.bpm}
                     onChange={e => setEditingSong({ ...editingSong, bpm: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#8EC0DB] mb-1">Durata (mm:ss)</label>
+                  <input
+                    placeholder="03:45"
+                    value={editingSong.duration}
+                    onChange={e => setEditingSong({ ...editingSong, duration: e.target.value })}
                     className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
                   />
                 </div>
@@ -2632,7 +2777,7 @@ export function App() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
                 <div>
                   <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Tipo</label>
                   <select
@@ -2656,21 +2801,30 @@ export function App() {
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Accordi Eseguiti</label>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Accordi</label>
                   <input
-                    placeholder="Accordi Eseguiti"
+                    placeholder="Accordi"
                     value={editingProp.chords}
                     onChange={e => setEditingProp({ ...editingProp, chords: e.target.value })}
                     className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
                   />
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Bpm</label>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">BPM</label>
                   <input
                     type="number"
                     placeholder="BPM"
                     value={editingProp.bpm}
                     onChange={e => setEditingProp({ ...editingProp, bpm: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#8EC0DB] mb-1">Durata (mm:ss)</label>
+                  <input
+                    placeholder="03:45"
+                    value={editingProp.duration}
+                    onChange={e => setEditingProp({ ...editingProp, duration: e.target.value })}
                     className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
                   />
                 </div>
