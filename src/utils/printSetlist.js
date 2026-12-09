@@ -28,42 +28,49 @@ export function printSetlistA4({ activeSetlist, songs, printCols }) {
   if (!activeSetlist || typeof window === 'undefined') return;
 
   const items = activeSetlist.items || [];
-  const totalCount = items.length;
-  const compact = totalCount > 24;
+  const validEntries = items
+    .map((item, rawIdx) => ({
+      item,
+      rawIdx,
+      song: songs.find(s => s.id === item.songId)
+    }))
+    .filter(entry => Boolean(entry.song && entry.song.title));
 
-  const rowsHtml = items
-    .map((item, idx) => {
-      const song = songs.find(s => s.id === item.songId);
-      if (!song) return '';
+  const validCount = validEntries.length;
+  const compact = validCount > 23;
 
-      const extraParts = [];
-      if (printCols.artist && song.artist) extraParts.push(song.artist);
-      if (printCols.key && song.key) extraParts.push(`Ton: ${song.key}`);
-      if (printCols.chords && song.chords) extraParts.push(`Acc: ${song.chords}`);
-      if (printCols.bpm && song.bpm) extraParts.push(`${song.bpm} BPM`);
-      if (song.duration) extraParts.push(song.duration);
-      if (printCols.bass2 && song.bass2) extraParts.push('Basso 2');
-      if (printCols.acoustic && song.acoustic) extraParts.push('Acustica Frise');
+  const rowsHtml = validEntries
+    .map(({ item, song }, idx) => {
+      const rightParts = [];
+      if (printCols.bass2 && song.bass2) rightParts.push('Basso 2');
+      if (printCols.acoustic && song.acoustic) rightParts.push('Acustica Frise');
+      if (printCols.artist && song.artist) rightParts.push(song.artist);
+      if (printCols.key && song.key) rightParts.push(`Ton: ${song.key}`);
+      if (printCols.chords && song.chords) rightParts.push(`Acc: ${song.chords}`);
+      if (printCols.bpm && song.bpm) rightParts.push(`${song.bpm} BPM`);
       if (printCols.vocalFx && (song.fxMarco || song.vocalFx)) {
-        extraParts.push(`FX: ${song.fxMarco || song.vocalFx}`);
+        rightParts.push(`FX: ${song.fxMarco || song.vocalFx}`);
       }
-      if (printCols.totta && song.totta) extraParts.push('Voce Totta');
-      if (item.stageNote) extraParts.push(item.stageNote);
+      if (printCols.totta && song.totta) rightParts.push('Voce Totta');
+      if (item.stageNote) rightParts.push(item.stageNote);
 
       const encoreTag = item.isEncore ? '<span class="bis">BIS</span>' : '';
-      const metaText = extraParts.join(' • ');
+      const rightText = rightParts.join(' • ');
 
       return `
         <tr class="${item.isEncore ? 'encore-row' : ''}">
-          <td class="num">${idx + 1}.</td>
-          <td class="song-cell">
-            <span class="title">${escapeHtml(song.title || '')}</span>${encoreTag}
-            ${metaText ? `<span class="meta"> — ${escapeHtml(metaText)}</span>` : ''}
+          <td class="row-cell">
+            <div class="row-flex">
+              <div class="left-col">
+                <span class="num">${idx + 1}.</span>
+                <span class="title">${escapeHtml(song.title)}</span>${encoreTag}
+              </div>
+              ${rightText ? `<div class="right-col">${escapeHtml(rightText)}</div>` : ''}
+            </div>
           </td>
         </tr>
       `;
     })
-    .filter(Boolean)
     .join('');
 
   const html = `
@@ -75,7 +82,7 @@ export function printSetlistA4({ activeSetlist, songs, printCols }) {
       <style>
         @page {
           size: A4 portrait;
-          margin: 8mm 10mm;
+          margin: 7mm 9mm;
         }
         * {
           box-sizing: border-box;
@@ -92,11 +99,11 @@ export function printSetlistA4({ activeSetlist, songs, printCols }) {
           align-items: baseline;
           border-bottom: 2px solid #111;
           padding-bottom: 4px;
-          margin-bottom: 6px;
+          margin-bottom: 5px;
         }
         .header h1 {
           margin: 0;
-          font-size: ${compact ? '15px' : '17px'};
+          font-size: ${compact ? '14px' : '16px'};
           font-weight: 900;
           text-transform: uppercase;
         }
@@ -109,27 +116,43 @@ export function printSetlistA4({ activeSetlist, songs, printCols }) {
           width: 100%;
           border-collapse: collapse;
         }
-        td {
-          padding: ${compact ? '2px 4px' : '3.5px 5px'};
-          border-bottom: 1px solid #ddd;
-          vertical-align: baseline;
-          line-height: 1.15;
+        .row-cell {
+          padding: ${compact ? '2px 3px' : '3.5px 4px'};
+          border-bottom: 1px solid #d4d4d4;
+          vertical-align: middle;
+        }
+        .row-flex {
+          display: flex;
+          align-items: baseline;
+          justify-content: space-between;
+          gap: 12px;
+        }
+        .left-col {
+          display: flex;
+          align-items: baseline;
+          min-width: 0;
+          flex: 1;
         }
         .num {
-          width: 26px;
-          font-size: ${compact ? '12px' : '13px'};
+          font-size: ${compact ? '12px' : '14px'};
           font-weight: 800;
-          color: #555;
+          color: #444;
+          margin-right: 6px;
+          flex-shrink: 0;
         }
         .title {
-          font-size: ${compact ? '14px' : '16.5px'};
+          font-size: ${compact ? '15px' : '17.5px'};
           font-weight: 900;
           color: #000;
+          line-height: 1.15;
         }
-        .meta {
-          font-size: ${compact ? '10.5px' : '11.5px'};
+        .right-col {
+          font-size: 11.5px;
           font-weight: 600;
-          color: #333;
+          color: #222;
+          text-align: right;
+          white-space: nowrap;
+          flex-shrink: 0;
         }
         .bis {
           display: inline-block;
@@ -150,7 +173,7 @@ export function printSetlistA4({ activeSetlist, songs, printCols }) {
     <body>
       <div class="header">
         <h1>${escapeHtml(activeSetlist.name || 'Scaletta')}</h1>
-        <span class="sub">TIME TWISTERS • ${totalCount} brani</span>
+        <span class="sub">TIME TWISTERS • ${validCount} brani</span>
       </div>
       <table>
         <tbody>
