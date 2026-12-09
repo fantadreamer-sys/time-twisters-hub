@@ -622,6 +622,17 @@ export function App() {
     await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, activeSetlist.id), { items });
   };
 
+  const toggleSetlistItemEncore = async (index) => {
+    if (!user || !activeSetlist) return;
+    const items = [...(activeSetlist.items || [])];
+    const target = items[index];
+    if (!target) return;
+    const nextVal = !Boolean(target.isEncore);
+    items[index] = { ...target, isEncore: nextVal };
+    await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, activeSetlist.id), { items });
+    showToast(nextVal ? 'Brano impostato come BIS' : 'BIS rimosso dal brano', 'info');
+  };
+
   const removeSetlistItem = async (index) => {
     if (!user || !activeSetlist) return;
     const items = activeSetlist.items.filter((_, idx) => idx !== index);
@@ -1715,6 +1726,20 @@ export function App() {
         {activeTab === 'setlist' && (
           <div className="space-y-5">
             <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col gap-3">
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2 min-w-0">
+                  <ListMusic className="w-5 h-5 text-[#C8A252] shrink-0" />
+                  <span className="truncate">
+                    Scaletta{activeSetlist ? `: ${activeSetlist.name}` : ` (${setlists.length})`}
+                  </span>
+                </h2>
+                {activeSetlist && (
+                  <span className="text-xs font-bold px-2.5 py-1 rounded-lg bg-[#08090C] border border-[#232B38] text-[#9BA3B0] shrink-0">
+                    {activeSetlist.items?.length || 0} brani
+                  </span>
+                )}
+              </div>
+
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                 <div className="flex flex-col sm:flex-row sm:items-center gap-2.5 flex-1 flex-wrap">
                   <select
@@ -1816,10 +1841,12 @@ export function App() {
                           className={`px-4 py-3 flex items-center justify-between gap-3 transition ${
                             isOrphan
                               ? 'bg-[#3A1D24]/30 hover:bg-[#3A1D24]/45'
+                              : item.isEncore
+                              ? 'bg-[#2A151B]/35 hover:bg-[#2A151B]/55'
                               : 'hover:bg-[#19202B]'
                           }`}
                         >
-                          <div className="flex items-center gap-3 min-w-0">
+                          <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                             <span className="text-xs font-bold text-[#697485] w-6 text-right shrink-0">
                               {idx + 1}.
                             </span>
@@ -1828,14 +1855,36 @@ export function App() {
                                 [Voce vuota / brano non trovato — ID: {item.songId || 'nessuno'}]
                               </span>
                             ) : (
-                              <span className="font-black text-sm sm:text-base text-[#F5F2EB] truncate">
-                                {song.title}
-                              </span>
+                              <>
+                                <span className="font-black text-sm sm:text-base text-[#F5F2EB] truncate">
+                                  {song.title}
+                                </span>
+                                {item.isEncore && (
+                                  <span className="px-2 py-0.5 rounded-md bg-[#3A1D24] border border-[#C94A4A] text-[#FF7B7B] text-[10px] font-black uppercase shrink-0">
+                                    BIS
+                                  </span>
+                                )}
+                              </>
                             )}
                           </div>
 
                           {(isEditingSetlistOrder || isOrphan) && (
                             <div className="flex items-center gap-1.5 shrink-0">
+                              {isEditingSetlistOrder && !isOrphan && (
+                                <button
+                                  type="button"
+                                  onClick={() => toggleSetlistItemEncore(idx)}
+                                  title="Segna o togli BIS / Encore"
+                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition flex items-center gap-1 ${
+                                    item.isEncore
+                                      ? 'bg-[#C94A4A] text-white border-[#E88D8D]'
+                                      : 'bg-[#08090C] text-[#9BA3B0] border-[#232B38] hover:text-[#E88D8D] hover:border-[#C94A4A]/60'
+                                  }`}
+                                >
+                                  <Flame className="w-3 h-3" />
+                                  <span>BIS</span>
+                                </button>
+                              )}
                               {isEditingSetlistOrder && (
                                 <>
                                   <button
@@ -1883,6 +1932,8 @@ export function App() {
                           className={`rounded-2xl p-4 border flex flex-col justify-between gap-3 ${
                             isOrphan
                               ? 'bg-[#3A1D24]/30 border-[#C94A4A]/50'
+                              : item.isEncore
+                              ? 'bg-[#2A151B]/45 border-[#C94A4A]/60'
                               : 'bg-[#13171F] border-[#232B38]'
                           }`}
                         >
@@ -1898,9 +1949,16 @@ export function App() {
                                   </h3>
                                 ) : (
                                   <>
-                                    <h3 className="font-black text-base text-[#F5F2EB] leading-snug">
-                                      {song.title}
-                                    </h3>
+                                    <div className="flex items-center gap-2 flex-wrap">
+                                      <h3 className="font-black text-base text-[#F5F2EB] leading-snug">
+                                        {song.title}
+                                      </h3>
+                                      {item.isEncore && (
+                                        <span className="px-2 py-0.5 rounded-md bg-[#3A1D24] border border-[#C94A4A] text-[#FF7B7B] text-[10px] font-black uppercase">
+                                          BIS
+                                        </span>
+                                      )}
+                                    </div>
                                     <div className="mt-2 flex flex-wrap gap-1.5">
                                       {song.bass2 && (
                                         <span className="px-2.5 py-0.5 rounded-lg bg-[#33566B]/35 border border-[#7BB0CC]/40 text-[#8EC0DB] text-xs font-black">
@@ -1923,6 +1981,21 @@ export function App() {
 
                             {(isEditingSetlistOrder || isOrphan) && (
                               <div className="flex items-center gap-1 shrink-0">
+                                {isEditingSetlistOrder && !isOrphan && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSetlistItemEncore(idx)}
+                                    title="Segna o togli BIS / Encore"
+                                    className={`px-2 py-1 rounded-lg text-[10px] font-black border transition flex items-center gap-1 ${
+                                      item.isEncore
+                                        ? 'bg-[#C94A4A] text-white border-[#E88D8D]'
+                                        : 'bg-[#08090C] text-[#9BA3B0] border-[#232B38] hover:text-[#E88D8D] hover:border-[#C94A4A]/60'
+                                    }`}
+                                  >
+                                    <Flame className="w-3 h-3" />
+                                    <span>BIS</span>
+                                  </button>
+                                )}
                                 {isEditingSetlistOrder && (
                                   <>
                                     <button
