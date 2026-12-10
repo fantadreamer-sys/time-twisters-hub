@@ -96,6 +96,15 @@ const normalizeSongToForm = (song) => ({
   notes: song.notes || ''
 });
 
+const createEmptyFinanceForm = () => ({
+  date: new Date().toISOString().split('T')[0],
+  type: 'in',
+  category: 'Cachet Live',
+  description: '',
+  amount: '',
+  notes: ''
+});
+
 export function App() {
   const [user, setUser] = useState(null);
   const [activeMember, setActiveMember] = useState(() => {
@@ -207,10 +216,7 @@ export function App() {
 
   const [financeYearFilter, setFinanceYearFilter] = useState('ALL');
   const [isFinanceModalOpen, setIsFinanceModalOpen] = useState(false);
-  const [newFinance, setNewFinance] = useState({
-    date: new Date().toISOString().split('T')[0],
-    type: 'in', category: 'Cachet Live', description: '', amount: '', notes: ''
-  });
+  const [editingFinance, setEditingFinance] = useState(createEmptyFinanceForm());
 
   const showToast = (msg, type = 'success') => {
     setToast({ msg, type });
@@ -1111,34 +1117,77 @@ export function App() {
     return { filtered, totalIn, totalOut, balance, overallBalance: allIn - allOut };
   }, [finances, financeYearFilter]);
 
-  const handleAddFinance = async (e) => {
-    e.preventDefault();
-    if (!user || !newFinance.description.trim() || !newFinance.amount) return;
-    const amountNum = Number(newFinance.amount);
-    const year = new Date(newFinance.date).getFullYear();
-    const isIncome = newFinance.type === 'in';
-    const nextBalance = financeStats.overallBalance + (isIncome ? amountNum : -amountNum);
+  const openNewFinanceModal = () => {
+    setEditingFinance(createEmptyFinanceForm());
+    setIsFinanceModalOpen(true);
+  };
 
-    await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}finances`), {
-      ...newFinance, seq: finances.length + 1, year, amount: amountNum
+  const openEditFinanceModal = (item) => {
+    setEditingFinance({
+      id: item.id,
+      seq: item.seq,
+      date: item.date || new Date().toISOString().split('T')[0],
+      type: item.type || 'in',
+      category: item.category || (item.type === 'out' ? 'Noleggio' : 'Cachet Live'),
+      description: item.description || '',
+      amount: item.amount ?? '',
+      notes: item.notes || ''
     });
+    setIsFinanceModalOpen(true);
+  };
 
-    const formattedAmount = amountNum.toLocaleString('it-IT', { minimumFractionDigits: 2 });
-    const formattedBalance = nextBalance.toLocaleString('it-IT', { minimumFractionDigits: 2 });
-    const notifTitle = isIncome
-      ? `💰 Nuova Entrata in Cassa (+€ ${formattedAmount})`
-      : `💸 Nuova Uscita in Cassa (-€ ${formattedAmount})`;
-    const notifMsg = `${activeMember} ha registrato "${newFinance.description}". Nuovo saldo cassa: € ${formattedBalance}.`;
+  const handleSaveFinance = async (e) => {
+    e.preventDefault();
+    if (!user || !editingFinance?.description?.trim() || editingFinance.amount === '' || editingFinance.amount === null) return;
 
-    await broadcastNotification({ type: 'finance', title: notifTitle, message: notifMsg, targetTab: 'cassa' });
-    triggerDeviceNotification(`Time Twisters — ${notifTitle}`, notifMsg);
+    const amountNum = Number(editingFinance.amount);
+    const year = new Date(`${editingFinance.date}T12:00:00`).getFullYear();
+    const isIncome = editingFinance.type === 'in';
+    const cleanDescription = editingFinance.description.trim();
+    const cleanNotes = (editingFinance.notes || '').trim();
+
+    if (editingFinance.id) {
+      await updateDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}finances`, editingFinance.id),
+        {
+          date: editingFinance.date,
+          type: editingFinance.type,
+          category: editingFinance.category || (isIncome ? 'Cachet Live' : 'Noleggio'),
+          description: cleanDescription,
+          amount: amountNum,
+          year,
+          notes: cleanNotes
+        }
+      );
+      showToast(`Movimento "${cleanDescription}" aggiornato!`);
+    } else {
+      const nextBalance = financeStats.overallBalance + (isIncome ? amountNum : -amountNum);
+
+      await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}finances`), {
+        date: editingFinance.date,
+        type: editingFinance.type,
+        category: editingFinance.category || (isIncome ? 'Cachet Live' : 'Noleggio'),
+        description: cleanDescription,
+        notes: cleanNotes,
+        seq: finances.length + 1,
+        year,
+        amount: amountNum
+      });
+
+      const formattedAmount = amountNum.toLocaleString('it-IT', { minimumFractionDigits: 2 });
+      const formattedBalance = nextBalance.toLocaleString('it-IT', { minimumFractionDigits: 2 });
+      const notifTitle = isIncome
+        ? `💰 Nuova Entrata in Cassa (+€ ${formattedAmount})`
+        : `💸 Nuova Uscita in Cassa (-€ ${formattedAmount})`;
+      const notifMsg = `${activeMember} ha registrato "${cleanDescription}". Nuovo saldo cassa: € ${formattedBalance}.`;
+
+      await broadcastNotification({ type: 'finance', title: notifTitle, message: notifMsg, targetTab: 'cassa' });
+      triggerDeviceNotification(`Time Twisters — ${notifTitle}`, notifMsg);
+      showToast('Movimento registrato e notifica inviata a tutti i Time Twisters!');
+    }
 
     setIsFinanceModalOpen(false);
-    setNewFinance({
-      date: new Date().toISOString().split('T')[0],
-      type: 'in', category: 'Cachet Live', description: '', amount: '', notes: ''
-    });
-    showToast('Movimento registrato e notifica inviata a tutti i Time Twisters!');
+    setEditingFinance(createEmptyFinanceForm());
   };
 
   const handleDeleteFinance = async (id) => {
@@ -2836,24 +2885,43 @@ export function App() {
                 <option value="2026">2026</option>
               </select>
 
-              <button onClick={() => setIsFinanceModalOpen(true)} className="px-4 py-2 rounded-xl bg-[#4E7D96] text-white text-xs font-bold flex items-center gap-1.5">
+              <button onClick={openNewFinanceModal} className="px-4 py-2 rounded-xl bg-[#4E7D96] text-white text-xs font-bold flex items-center gap-1.5">
                 <Plus className="w-4 h-4" /> Nuovo Movimento
               </button>
             </div>
 
             <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
               {financeStats.filtered.map((item, idx) => (
-                <div key={item.id} className="px-4 py-3 flex items-center justify-between gap-3">
-                  <div className="flex items-center gap-3">
-                    <span className="text-xs text-[#697485] w-6">{idx + 1}.</span>
-                    <span className="text-xs text-[#9BA3B0]">{new Date(`${item.date}T12:00:00`).toLocaleDateString('it-IT')}</span>
-                    <span className="font-bold text-sm text-white">{item.description}</span>
+                <div
+                  key={item.id}
+                  onClick={() => openEditFinanceModal(item)}
+                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] cursor-pointer transition"
+                >
+                  <div className="flex items-center gap-3 min-w-0">
+                    <span className="text-xs text-[#697485] w-6 shrink-0">{idx + 1}.</span>
+                    <span className="text-xs text-[#9BA3B0] shrink-0">{new Date(`${item.date}T12:00:00`).toLocaleDateString('it-IT')}</span>
+                    <span className="font-bold text-sm text-white truncate">{item.description}</span>
                   </div>
-                  <div className="flex items-center gap-3">
+                  <div className="flex items-center gap-2.5 shrink-0">
                     <span className={`font-black text-sm ${item.type === 'in' ? 'text-[#8EC0DB]' : 'text-[#E88D8D]'}`}>
                       {item.type === 'in' ? '+' : '-'} € {Number(item.amount).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
                     </span>
-                    <button onClick={() => handleDeleteFinance(item.id)} className="text-[#697485] hover:text-[#C94A4A]"><Trash2 className="w-4 h-4" /></button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); openEditFinanceModal(item); }}
+                      title="Modifica movimento"
+                      className="p-1.5 text-[#9BA3B0] hover:text-white transition"
+                    >
+                      <Edit3 className="w-4 h-4" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); handleDeleteFinance(item.id); }}
+                      title="Elimina movimento"
+                      className="p-1.5 text-[#697485] hover:text-[#C94A4A] transition"
+                    >
+                      <Trash2 className="w-4 h-4" />
+                    </button>
                   </div>
                 </div>
               ))}
@@ -3854,23 +3922,74 @@ export function App() {
         </div>
       )}
 
-      {isFinanceModalOpen && (
+      {isFinanceModalOpen && editingFinance && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
           <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
-            <h3 className="text-lg font-black text-white">Nuovo Movimento Cassa</h3>
-            <form onSubmit={handleAddFinance} className="space-y-3">
+            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
+              <h3 className="text-lg font-black text-white">
+                {editingFinance.id ? 'Modifica Movimento Cassa' : 'Nuovo Movimento Cassa'}
+              </h3>
+              <button
+                type="button"
+                onClick={() => { setIsFinanceModalOpen(false); setEditingFinance(createEmptyFinanceForm()); }}
+                className="text-[#9BA3B0] hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form onSubmit={handleSaveFinance} className="space-y-3">
               <div className="grid grid-cols-2 gap-2">
-                <button type="button" onClick={() => setNewFinance({ ...newFinance, type: 'in', category: 'Cachet Live' })} className={`py-2 rounded-xl text-xs font-black border ${newFinance.type === 'in' ? 'bg-[#4E7D96] text-white' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'}`}>+ ENTRATA</button>
-                <button type="button" onClick={() => setNewFinance({ ...newFinance, type: 'out', category: 'Noleggio' })} className={`py-2 rounded-xl text-xs font-black border ${newFinance.type === 'out' ? 'bg-[#C94A4A] text-white' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'}`}>- USCITA</button>
+                <button
+                  type="button"
+                  onClick={() => setEditingFinance({ ...editingFinance, type: 'in', category: 'Cachet Live' })}
+                  className={`py-2 rounded-xl text-xs font-black border ${editingFinance.type === 'in' ? 'bg-[#4E7D96] text-white' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'}`}
+                >
+                  + ENTRATA
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingFinance({ ...editingFinance, type: 'out', category: 'Noleggio' })}
+                  className={`py-2 rounded-xl text-xs font-black border ${editingFinance.type === 'out' ? 'bg-[#C94A4A] text-white' : 'bg-[#08090C] border-[#232B38] text-[#9BA3B0]'}`}
+                >
+                  - USCITA
+                </button>
               </div>
               <div className="grid grid-cols-2 gap-3">
-                <input required type="date" value={newFinance.date} onChange={e => setNewFinance({ ...newFinance, date: e.target.value })} className="bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white" />
-                <input required type="number" step="0.01" placeholder="Importo €" value={newFinance.amount} onChange={e => setNewFinance({ ...newFinance, amount: e.target.value })} className="bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white" />
+                <input
+                  required
+                  type="date"
+                  value={editingFinance.date}
+                  onChange={e => setEditingFinance({ ...editingFinance, date: e.target.value })}
+                  className="bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                />
+                <input
+                  required
+                  type="number"
+                  step="0.01"
+                  placeholder="Importo €"
+                  value={editingFinance.amount}
+                  onChange={e => setEditingFinance({ ...editingFinance, amount: e.target.value })}
+                  className="bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                />
               </div>
-              <input required placeholder="Descrizione *" value={newFinance.description} onChange={e => setNewFinance({ ...newFinance, description: e.target.value })} className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white" />
-              <div className="flex justify-end gap-2">
-                <button type="button" onClick={() => setIsFinanceModalOpen(false)} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-[#4E7D96] text-white text-xs font-black">Registra</button>
+              <input
+                required
+                placeholder="Descrizione *"
+                value={editingFinance.description}
+                onChange={e => setEditingFinance({ ...editingFinance, description: e.target.value })}
+                className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+              />
+              <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
+                <button
+                  type="button"
+                  onClick={() => { setIsFinanceModalOpen(false); setEditingFinance(createEmptyFinanceForm()); }}
+                  className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
+                >
+                  Annulla
+                </button>
+                <button type="submit" className="px-5 py-2 rounded-xl bg-[#4E7D96] text-white text-xs font-black">
+                  {editingFinance.id ? 'Salva Modifiche' : 'Registra'}
+                </button>
               </div>
             </form>
           </div>
