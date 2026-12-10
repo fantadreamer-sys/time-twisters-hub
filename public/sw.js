@@ -1,13 +1,32 @@
+const CACHE_NAME = 'tt-hub-shell-v1';
+
 self.addEventListener('install', (event) => {
-  self.skipWaiting();
+  event.waitUntil(self.skipWaiting());
 });
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(clients.claim());
+  event.waitUntil(
+    caches.keys().then((keys) =>
+      Promise.all(
+        keys
+          .filter((key) => key !== CACHE_NAME)
+          .map((key) => caches.delete(key))
+      )
+    ).then(() => self.clients.claim())
+  );
 });
 
 self.addEventListener('fetch', (event) => {
-  event.respondWith(fetch(event.request));
+  if (event.request.method !== 'GET') return;
+
+  const url = new URL(event.request.url);
+  if (url.origin !== self.location.origin || url.pathname.startsWith('/api/')) {
+    return;
+  }
+
+  event.respondWith(
+    fetch(event.request).catch(() => caches.match(event.request))
+  );
 });
 
 self.addEventListener('push', (event) => {
@@ -29,6 +48,8 @@ self.addEventListener('push', (event) => {
   const extraData = payload.data || {};
 
   const title = notifData.title || extraData.title || 'Time Twisters Hub';
+  const targetTab = extraData.targetTab || 'home';
+
   const options = {
     body: notifData.body || extraData.body || '',
     icon: notifData.icon || '/logo.png',
@@ -36,8 +57,8 @@ self.addEventListener('push', (event) => {
     tag: extraData.tag || 'time-twisters-push',
     renotify: true,
     data: {
-      targetTab: extraData.targetTab || 'home',
-      url: extraData.url || '/'
+      targetTab,
+      url: extraData.url || `/?tab=${encodeURIComponent(targetTab)}`
     }
   };
 
@@ -50,18 +71,18 @@ self.addEventListener('notificationclick', (event) => {
   const targetUrl = `/?tab=${encodeURIComponent(targetTab)}`;
 
   event.waitUntil(
-    clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clientList) => {
       for (const client of clientList) {
-        if ('focus' in client) {
-          client.focus();
-          if ('postMessage' in client) {
-            client.postMessage({ type: 'OPEN_TAB', tab: targetTab });
-          }
-          return;
+        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
+          return client.focus().then((focusedClient) => {
+            if (focusedClient && 'postMessage' in focusedClient) {
+              focusedClient.postMessage({ type: 'OPEN_TAB', tab: targetTab });
+            }
+          });
         }
       }
-      if (clients.openWindow) {
-        return clients.openWindow(targetUrl);
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
       }
     })
   );
