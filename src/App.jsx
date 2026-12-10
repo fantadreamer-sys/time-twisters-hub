@@ -5,6 +5,7 @@ import {
   doc,
   onSnapshot,
   addDoc,
+  setDoc,
   updateDoc,
   deleteDoc,
   writeBatch
@@ -12,15 +13,31 @@ import {
 import {
   Home, Music, Sparkles, ListMusic, Mic2, Calendar as CalendarIcon, Wallet,
   Plus, Search, Edit3, Trash2, Maximize2, Minimize2, Printer, ChevronUp,
-  ChevronDown, MapPin, X, RotateCcw, AlertTriangle,
-  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink, Clock, SlidersHorizontal, Link2, ShoppingCart, PackageCheck, CircleAlert
+  ChevronDown, MapPin, X, RotateCcw, Settings, Download, Upload,
+  Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink, Clock, SlidersHorizontal, Link2, ShoppingCart, PackageCheck, CircleAlert
 } from 'lucide-react';
 
 import { auth, db, appId, COLL_PREFIX, registerPushTokenForMember } from './config/firebase';
 import { BAND_MEMBERS, TimeTwistersEmblem, MemberAvatar, TypeBadge } from './constants/band';
-import { runSeedData } from './data/initialData';
 import { printSetlistA4, triggerDeviceNotification, parseDurationToSeconds, formatSecondsToHMS } from './utils/printSetlist';
 import CalendarioTab from './components/tabs/CalendarioTab';
+
+const DEFAULT_NOTIF_SETTINGS = {
+  masterEnabled: true,
+  proposal: true,
+  concert: true,
+  calendar: true,
+  finance: true,
+  gear: true
+};
+
+const NOTIF_CATEGORIES = [
+  { key: 'proposal', label: 'Nuove proposte brani', desc: 'Avvisa quando viene proposto un nuovo brano' },
+  { key: 'concert', label: 'Concerti', desc: 'Avvisa quando viene inserito un nuovo live' },
+  { key: 'calendar', label: 'Calendario e promemoria', desc: 'Avvisa per prove, eventi e campanelline attivate' },
+  { key: 'finance', label: 'Cassa Comune', desc: 'Avvisa alla registrazione di entrate o uscite' },
+  { key: 'gear', label: 'Attrezzatura', desc: 'Avvisa per nuovi strumenti o materiale da noleggiare/comprare' }
+];
 
 const GEAR_CATEGORIES = [
   'Microfoni',
@@ -158,8 +175,10 @@ export function App() {
   });
 
   const [toast, setToast] = useState(null);
-  const [isSeeding, setIsSeeding] = useState(false);
-  const [isResetConfirmOpen, setIsResetConfirmOpen] = useState(false);
+  const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
+  const [notifSettings, setNotifSettings] = useState(DEFAULT_NOTIF_SETTINGS);
+  const [isRestoringBackup, setIsRestoringBackup] = useState(false);
+  const backupFileInputRef = useRef(null);
 
   const [songs, setSongs] = useState([]);
   const [proposals, setProposals] = useState([]);
@@ -236,6 +255,12 @@ export function App() {
 
   const broadcastNotification = async ({ type, title, message, targetTab = 'home' }) => {
     if (!user) return;
+    const isCategoryAllowed =
+      notifSettings.masterEnabled !== false &&
+      (type ? notifSettings[type] !== false : true);
+
+    if (!isCategoryAllowed) return;
+
     try {
       await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}notifications`), {
         type, title, message, targetTab,
@@ -261,6 +286,106 @@ export function App() {
     }
   };
 
+  const handleUpdateNotifSetting = async (key, nextValue) => {
+    const updated = { ...notifSettings, [key]: nextValue };
+    setNotifSettings(updated);
+    if (!user) return;
+    try {
+      await setDoc(
+        doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}settings`, 'notifications'),
+        { ...updated, updatedBy: activeMember, updatedAt: new Date().toISOString() },
+        { merge: true }
+      );
+      showToast('Preferenze notifiche aggiornate');
+    } catch (err) {
+      console.error('Save notification settings error:', err);
+      showToast('Errore salvataggio preferenze notifiche', 'error');
+    }
+  };
+
+  const handleExportBackup = () => {
+    const backupPayload = {
+      app: 'Time Twisters Hub',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      exportedBy: activeMember,
+      collections: {
+        songs,
+        proposals,
+        concerts,
+        setlists,
+        calendar: calendarEvents,
+        finances,
+        gear: gearItems
+      }
+    };
+
+    const dateTag = new Date().toISOString().split('T')[0];
+    const blob = new Blob([JSON.stringify(backupPayload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `time-twisters-backup-${dateTag}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    showToast(`Backup scaricato (time-twisters-backup-${dateTag}.json)`);
+  };
+
+  const handleImportBackupFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file || !user) return;
+
+    setIsRestoringBackup(true);
+    try {
+      const text = await file.text();
+      const parsed = JSON.parse(text);
+      const cols = parsed?.collections;
+      if (!cols || typeof cols !== 'object') {
+        throw new Error('Formato file backup non valido');
+      }
+
+      const targetCollections = ['songs', 'proposals', 'concerts', 'setlists', 'calendar', 'finances', 'gear'];
+      const entries = [];
+      targetCollections.forEach((colName) => {
+        const items = Array.isArray(cols[colName]) ? cols[colName] : [];
+        items.forEach((item) => {
+          if (item && item.id) {
+            const { id, ...rest } = item;
+            entries.push({ colName, id: String(id), data: rest });
+          }
+        });
+      });
+
+      if (entries.length === 0) {
+        throw new Error('Nessun elemento valido trovato nel backup');
+      }
+
+      // Firestore writeBatch supporta fino a 500 operazioni per blocco
+      for (let i = 0; i < entries.length; i += 400) {
+        const chunk = entries.slice(i, i + 400);
+        const batch = writeBatch(db);
+        chunk.forEach(({ colName, id, data }) => {
+          batch.set(
+            doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}${colName}`, id),
+            data,
+            { merge: true }
+          );
+        });
+        await batch.commit();
+      }
+
+      showToast(`Backup ripristinato con successo (${entries.length} elementi)!`);
+    } catch (err) {
+      console.error('Backup restore error:', err);
+      showToast(err.message || 'Errore durante il ripristino del backup', 'error');
+    } finally {
+      setIsRestoringBackup(false);
+    }
+  };
+
   useEffect(() => {
     const initAuth = async () => {
       try {
@@ -278,27 +403,17 @@ export function App() {
     return () => unsub();
   }, []);
 
-  const seedInitialData = async (wipeExisting = false) => {
-    if (!user || isSeeding) return;
-    setIsSeeding(true);
-    await runSeedData({
-      wipeExisting,
-      onSuccess: () => {
-        setSelectedSetlistId('set_191226');
-        setIsResetConfirmOpen(false);
-        showToast(
-          wipeExisting
-            ? 'Dati ripristinati ai valori iniziali!'
-            : 'Database Time Twisters inizializzato!'
-        );
-      },
-      onError: () => showToast('Errore durante il popolamento dati', 'error')
-    });
-    setIsSeeding(false);
-  };
-
   useEffect(() => {
     if (!user) return;
+
+    const unsubNotifSettings = onSnapshot(
+      doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}settings`, 'notifications'),
+      (snap) => {
+        if (snap.exists()) {
+          setNotifSettings({ ...DEFAULT_NOTIF_SETTINGS, ...snap.data() });
+        }
+      }
+    );
 
     const unsubSongs = onSnapshot(
       collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}songs`),
@@ -382,6 +497,7 @@ export function App() {
     );
 
     return () => {
+      unsubNotifSettings();
       unsubSongs(); unsubProposals(); unsubConcerts(); unsubSetlists();
       unsubCalendar(); unsubFinances(); unsubGear(); unsubNotifications();
     };
@@ -556,7 +672,7 @@ export function App() {
         message: `${activeMember} ha proposto "${propPayload.title}"${propPayload.artist ? ` (${propPayload.artist})` : ''}.`,
         targetTab: 'proposte'
       });
-      showToast('Proposta inserita e notificata alla band!');
+      showToast('Proposta inserita!');
     }
 
     setIsPropModalOpen(false);
@@ -1030,7 +1146,7 @@ export function App() {
           message: `${activeMember} ha attivato la notifica per "${evTitle}".`,
           targetTab: 'calendario'
         });
-        showToast(`Campanellina attivata! Notifica inviata per il ${formattedDate}`);
+        showToast(`Campanellina attivata per il ${formattedDate}`);
       } else {
         showToast(`Notifica disattivata per il ${formattedDate}`, 'info');
       }
@@ -1047,7 +1163,7 @@ export function App() {
         message: `${activeMember} ha attivato la notifica per "${defaultTitle}".`,
         targetTab: 'calendario'
       });
-      showToast(`Campanellina attivata! Notifica inviata per il ${formattedDate}`);
+      showToast(`Campanellina attivata per il ${formattedDate}`);
     }
   };
 
@@ -1182,8 +1298,10 @@ export function App() {
       const notifMsg = `${activeMember} ha registrato "${cleanDescription}". Nuovo saldo cassa: € ${formattedBalance}.`;
 
       await broadcastNotification({ type: 'finance', title: notifTitle, message: notifMsg, targetTab: 'cassa' });
-      triggerDeviceNotification(`Time Twisters — ${notifTitle}`, notifMsg);
-      showToast('Movimento registrato e notifica inviata a tutti i Time Twisters!');
+      if (notifSettings.masterEnabled !== false && notifSettings.finance !== false) {
+        triggerDeviceNotification(`Time Twisters — ${notifTitle}`, notifMsg);
+      }
+      showToast('Movimento registrato!');
     }
 
     setIsFinanceModalOpen(false);
@@ -1398,12 +1516,12 @@ export function App() {
 
             {activeMember === 'Marco' && (
               <button
-                onClick={() => setIsResetConfirmOpen(true)}
-                title="Ripristina dati iniziali"
-                className="p-2.5 sm:px-3 sm:py-2 rounded-xl bg-[#13171F] hover:bg-[#1C222E] text-[#C8A252] border border-[#232B38] text-xs font-bold flex items-center gap-1.5 transition"
+                type="button"
+                onClick={() => setIsSettingsModalOpen(true)}
+                title="Impostazioni & Centro Controllo"
+                className="p-2.5 rounded-xl bg-[#13171F] hover:bg-[#1C222E] text-[#C8A252] border border-[#232B38] hover:border-[#C8A252]/60 transition"
               >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span className="hidden xl:inline">Ripristina Iniziali</span>
+                <Settings className="w-4 h-4" />
               </button>
             )}
           </div>
@@ -2334,7 +2452,6 @@ export function App() {
 
         {activeTab === 'attrezzatura' && (
           <div className="space-y-4">
-            {/* HEADER + CTA PRINCIPALE */}
             <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2">
@@ -2355,7 +2472,6 @@ export function App() {
               </button>
             </div>
 
-            {/* 3 TAB MOBILE-FIRST */}
             <div className="grid grid-cols-3 gap-1.5 bg-[#13171F] p-1.5 rounded-2xl border border-[#232B38]">
               <button
                 type="button"
@@ -2412,7 +2528,6 @@ export function App() {
               </button>
             </div>
 
-            {/* VISTA 1: CHECKLIST LIVE */}
             {gearSubView === 'checklist' && (
               <div className="space-y-3.5">
                 <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-3.5 space-y-2.5">
@@ -2439,7 +2554,6 @@ export function App() {
                     />
                   </div>
 
-                  {/* Pill filtro proprietario orizzontali */}
                   <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5">
                     <button
                       type="button"
@@ -2580,7 +2694,6 @@ export function App() {
               </div>
             )}
 
-            {/* VISTA 2: MANCA / DA NOLEGGIARE O COMPRARE */}
             {gearSubView === 'missing' && (
               <div className="space-y-3.5">
                 <div className="bg-[#2A151B]/60 border border-[#C94A4A]/50 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -2709,7 +2822,6 @@ export function App() {
               </div>
             )}
 
-            {/* VISTA 3: INVENTARIO COMPLETO */}
             {gearSubView === 'inventory' && (
               <div className="space-y-3.5">
                 <div className="flex flex-col sm:flex-row gap-2">
@@ -3196,15 +3308,134 @@ export function App() {
         );
       })()}
 
-      {activeMember === 'Marco' && isResetConfirmOpen && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-zinc-900 border border-amber-500/50 rounded-2xl max-w-md w-full p-6 space-y-4">
-            <div className="flex items-center gap-2 text-amber-400 font-black"><AlertTriangle className="w-5 h-5" /> Ripristinare i dati iniziali?</div>
-            <p className="text-xs text-zinc-300">Attenzione: sovrascrive i documenti con gli stessi ID presenti in initialData.js.</p>
-            <div className="flex justify-end gap-2">
-              <button onClick={() => setIsResetConfirmOpen(false)} className="px-4 py-2 rounded-xl bg-zinc-800 text-xs font-bold">Annulla</button>
-              <button disabled={isSeeding} onClick={() => seedInitialData(true)} className="px-4 py-2 rounded-xl bg-amber-600 text-white text-xs font-black flex items-center gap-1.5">
-                <RefreshCw className={`w-3.5 h-3.5 ${isSeeding ? 'animate-spin' : ''}`} /> Ripristina
+      {/* CENTRO CONTROLLO & IMPOSTAZIONI (SOLO MARCO) */}
+      {activeMember === 'Marco' && isSettingsModalOpen && (
+        <div
+          onClick={() => setIsSettingsModalOpen(false)}
+          className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto"
+        >
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="bg-[#13171F] border border-[#C8A252]/50 rounded-2xl max-w-lg w-full p-6 space-y-5 my-auto"
+          >
+            <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
+              <h3 className="text-lg font-black text-white flex items-center gap-2">
+                <Settings className="w-5 h-5 text-[#C8A252]" />
+                <span>Centro Controllo & Impostazioni</span>
+              </h3>
+              <button
+                type="button"
+                onClick={() => setIsSettingsModalOpen(false)}
+                className="text-[#9BA3B0] hover:text-white"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* SEZIONE 1: CENTRO NOTIFICHE */}
+            <div className="space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-black uppercase tracking-wider text-[#C8A252] flex items-center gap-1.5">
+                  <Bell className="w-3.5 h-3.5" /> Gestione Notifiche Push
+                </span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const res = await registerPushTokenForMember(activeMember);
+                    if (res.ok) {
+                      showToast('Token push dispositivo aggiornato su Firestore!');
+                    } else {
+                      showToast(`Stato push: ${res.reason}`, 'info');
+                    }
+                  }}
+                  className="text-[11px] font-bold text-[#8EC0DB] hover:text-white underline underline-offset-2"
+                >
+                  Aggiorna questo dispositivo
+                </button>
+              </div>
+
+              <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
+                <div>
+                  <span className="text-sm font-black text-[#F5F2EB] block">Invio notifiche attivo</span>
+                  <span className="text-[11px] text-[#9BA3B0]">Abilita o sospende tutte le notifiche automatiche</span>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={notifSettings.masterEnabled !== false}
+                  onChange={(e) => handleUpdateNotifSetting('masterEnabled', e.target.checked)}
+                  className="accent-[#C8A252] w-5 h-5"
+                />
+              </label>
+
+              <div className={`space-y-2 transition-opacity ${notifSettings.masterEnabled === false ? 'opacity-45 pointer-events-none' : ''}`}>
+                {NOTIF_CATEGORIES.map((cat) => (
+                  <label
+                    key={cat.key}
+                    className="flex items-center justify-between p-3 rounded-xl bg-[#08090C]/80 border border-[#232B38] hover:border-[#344054] cursor-pointer"
+                  >
+                    <div className="pr-3">
+                      <span className="text-xs font-bold text-[#F5F2EB] block">{cat.label}</span>
+                      <span className="text-[11px] text-[#9BA3B0] block">{cat.desc}</span>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={notifSettings[cat.key] !== false}
+                      onChange={(e) => handleUpdateNotifSetting(cat.key, e.target.checked)}
+                      className="accent-[#4E7D96] w-4 h-4 shrink-0"
+                    />
+                  </label>
+                ))}
+              </div>
+            </div>
+
+            {/* SEZIONE 2: BACKUP & RIPRISTINO */}
+            <div className="space-y-3 pt-3 border-t border-[#1D2430]">
+              <div>
+                <span className="text-xs font-black uppercase tracking-wider text-[#8EC0DB] block">
+                  Backup & Ripristino Dati
+                </span>
+                <p className="text-[11px] text-[#9BA3B0] mt-0.5">
+                  Salva una copia completa su file JSON ({songs.length} brani, {proposals.length} proposte, {setlists.length} scalette, {concerts.length} concerti, {gearItems.length} attrezzature, {finances.length} movimenti cassa).
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={handleExportBackup}
+                  className="px-4 py-3 rounded-xl bg-[#4E7D96] hover:bg-[#5E91AC] text-white text-xs font-black flex items-center justify-center gap-2 transition"
+                >
+                  <Download className="w-4 h-4 shrink-0" />
+                  <span>Scarica Backup (.json)</span>
+                </button>
+
+                <button
+                  type="button"
+                  disabled={isRestoringBackup}
+                  onClick={() => backupFileInputRef.current?.click()}
+                  className="px-4 py-3 rounded-xl bg-[#19202B] hover:bg-[#232C3B] border border-[#232B38] text-[#E6C77E] text-xs font-black flex items-center justify-center gap-2 transition disabled:opacity-50"
+                >
+                  <Upload className="w-4 h-4 shrink-0" />
+                  <span>{isRestoringBackup ? 'Ripristino in corso...' : 'Ripristina da Backup'}</span>
+                </button>
+              </div>
+
+              <input
+                ref={backupFileInputRef}
+                type="file"
+                accept=".json,application/json"
+                onChange={handleImportBackupFile}
+                className="hidden"
+              />
+            </div>
+
+            <div className="flex justify-end pt-2 border-t border-[#1D2430]">
+              <button
+                type="button"
+                onClick={() => setIsSettingsModalOpen(false)}
+                className="px-5 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold text-[#F5F2EB]"
+              >
+                Chiudi
               </button>
             </div>
           </div>
