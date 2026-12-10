@@ -13,7 +13,7 @@ import {
   Home, Music, Sparkles, ListMusic, Mic2, Calendar as CalendarIcon, Wallet,
   Plus, Search, Edit3, Trash2, Maximize2, Minimize2, Printer, ChevronUp,
   ChevronDown, MapPin, X, RotateCcw, AlertTriangle,
-  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink, Clock, SlidersHorizontal, Link2
+  RefreshCw, Bell, BellRing, Check, Flame, ArrowRight, Radio, Speaker, CheckSquare, ExternalLink, Clock, SlidersHorizontal, Link2, ShoppingCart, PackageCheck, CircleAlert
 } from 'lucide-react';
 
 import { auth, db, appId, COLL_PREFIX, registerPushTokenForMember } from './config/firebase';
@@ -39,6 +39,18 @@ const GEAR_STATUSES = [
   'Pronto per live',
   'In sala prove',
   'Da revisionare'
+];
+
+const GEAR_AVAILABILITY = [
+  'Disponibile',
+  'Da noleggiare',
+  'Da comprare'
+];
+
+const GEAR_PRIORITIES = [
+  'Alta',
+  'Media',
+  'Bassa'
 ];
 
 const createEmptySongForm = () => ({
@@ -184,11 +196,12 @@ export function App() {
   const [isConcertModalOpen, setIsConcertModalOpen] = useState(false);
   const [editingConcert, setEditingConcert] = useState(null);
 
-  // STATI ATTREZZATURA
+  // STATI ATTREZZATURA (3 viste: checklist | missing | inventory)
+  const [gearSubView, setGearSubView] = useState('checklist');
   const [gearOwnerFilter, setGearOwnerFilter] = useState('ALL');
   const [gearCategoryFilter, setGearCategoryFilter] = useState('ALL');
+  const [gearMissingFilter, setGearMissingFilter] = useState('ALL');
   const [gearSearch, setGearSearch] = useState('');
-  const [gearOnlyLiveChecklist, setGearOnlyLiveChecklist] = useState(false);
   const [isGearModalOpen, setIsGearModalOpen] = useState(false);
   const [editingGear, setEditingGear] = useState(null);
 
@@ -785,12 +798,49 @@ export function App() {
     showToast(`Concerto "${concert.venue}" eliminato`, 'info');
   };
 
-  // ATTREZZATURA
-  const filteredGear = useMemo(() => {
+  // ATTREZZATURA (3 VISTE MOBILE-FIRST)
+  const gearSummary = useMemo(() => {
+    const available = gearItems.filter(i => (i.availability || 'Disponibile') === 'Disponibile');
+    const missing = gearItems.filter(i => i.availability === 'Da noleggiare' || i.availability === 'Da comprare');
+    const toRent = missing.filter(i => i.availability === 'Da noleggiare');
+    const toBuy = missing.filter(i => i.availability === 'Da comprare');
+    const checklist = gearItems.filter(i => Boolean(i.bringToLive));
+    const packedCount = checklist.filter(i => Boolean(i.packedForLive)).length;
+    const totalPieces = available.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
+    const livePieces = checklist.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
+    const estimatedMissingCost = missing.reduce((acc, item) => acc + (Number(item.estimatedCost) || 0), 0);
+
+    return {
+      available,
+      missing,
+      toRent,
+      toBuy,
+      checklist,
+      packedCount,
+      totalPieces,
+      livePieces,
+      estimatedMissingCost
+    };
+  }, [gearItems]);
+
+  const checklistFilteredGear = useMemo(() => {
+    return gearSummary.checklist.filter(item => {
+      if (gearOwnerFilter !== 'ALL' && item.owner !== gearOwnerFilter) return false;
+      return true;
+    });
+  }, [gearSummary.checklist, gearOwnerFilter]);
+
+  const missingFilteredGear = useMemo(() => {
+    return gearSummary.missing.filter(item => {
+      if (gearMissingFilter !== 'ALL' && item.availability !== gearMissingFilter) return false;
+      return true;
+    });
+  }, [gearSummary.missing, gearMissingFilter]);
+
+  const inventoryFilteredGear = useMemo(() => {
     return gearItems.filter(item => {
       if (gearOwnerFilter !== 'ALL' && item.owner !== gearOwnerFilter) return false;
       if (gearCategoryFilter !== 'ALL' && item.category !== gearCategoryFilter) return false;
-      if (gearOnlyLiveChecklist && !item.bringToLive) return false;
       if (gearSearch.trim()) {
         const q = gearSearch.toLowerCase();
         const match =
@@ -802,27 +852,20 @@ export function App() {
       }
       return true;
     });
-  }, [gearItems, gearOwnerFilter, gearCategoryFilter, gearOnlyLiveChecklist, gearSearch]);
+  }, [gearItems, gearOwnerFilter, gearCategoryFilter, gearSearch]);
 
-  const gearSummary = useMemo(() => {
-    const totalPieces = gearItems.reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
-    const bandPieces = gearItems
-      .filter(i => i.owner === 'BAND')
-      .reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
-    const livePieces = gearItems
-      .filter(i => i.bringToLive)
-      .reduce((acc, item) => acc + (Number(item.quantity) || 1), 0);
-    return { totalPieces, bandPieces, livePieces };
-  }, [gearItems]);
-
-  const openNewGearModal = () => {
+  const openNewGearModal = (defaults = {}) => {
     setEditingGear({
       name: '',
       category: 'Microfoni',
-      owner: gearOwnerFilter !== 'ALL' ? gearOwnerFilter : activeMember,
+      owner: gearOwnerFilter !== 'ALL' ? gearOwnerFilter : 'BAND',
       quantity: 1,
+      availability: defaults.availability || 'Disponibile',
+      priority: defaults.priority || 'Media',
+      estimatedCost: '',
       status: 'Pronto per live',
-      bringToLive: true,
+      bringToLive: defaults.bringToLive !== undefined ? defaults.bringToLive : true,
+      packedForLive: false,
       notes: ''
     });
     setIsGearModalOpen(true);
@@ -835,8 +878,12 @@ export function App() {
       category: item.category || 'Altro',
       owner: item.owner || 'BAND',
       quantity: item.quantity || 1,
+      availability: item.availability || 'Disponibile',
+      priority: item.priority || 'Media',
+      estimatedCost: item.estimatedCost ?? '',
       status: item.status || 'Pronto per live',
       bringToLive: Boolean(item.bringToLive),
+      packedForLive: Boolean(item.packedForLive),
       notes: item.notes || ''
     });
     setIsGearModalOpen(true);
@@ -846,14 +893,21 @@ export function App() {
     e.preventDefault();
     if (!user || !editingGear?.name?.trim()) return;
 
+    const availability = editingGear.availability || 'Disponibile';
     const payload = {
       name: editingGear.name.trim(),
       category: editingGear.category || 'Altro',
       owner: editingGear.owner || 'BAND',
       quantity: Math.max(1, Number(editingGear.quantity) || 1),
+      availability,
+      priority: availability === 'Disponibile' ? '' : (editingGear.priority || 'Media'),
+      estimatedCost: editingGear.estimatedCost !== '' && editingGear.estimatedCost !== null
+        ? Number(editingGear.estimatedCost)
+        : null,
       status: editingGear.status || 'Pronto per live',
       bringToLive: Boolean(editingGear.bringToLive),
-      notes: editingGear.notes || '',
+      packedForLive: Boolean(editingGear.packedForLive),
+      notes: (editingGear.notes || '').trim(),
       updatedBy: activeMember,
       updatedAt: new Date().toISOString()
     };
@@ -869,14 +923,15 @@ export function App() {
         collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`),
         payload
       );
-      const ownerLabel = payload.owner === 'BAND' ? 'Band (Comune)' : payload.owner;
+      const ownerLabel = payload.owner === 'BAND' ? 'Band' : payload.owner;
+      const actionLabel = availability === 'Disponibile' ? 'aggiunto' : `segnalato (${availability})`;
       await broadcastNotification({
         type: 'gear',
-        title: `Nuova Attrezzatura (${ownerLabel})`,
-        message: `${activeMember} ha aggiunto "${payload.name}"${payload.quantity > 1 ? ` (x${payload.quantity})` : ''}.`,
+        title: `Attrezzatura (${ownerLabel})`,
+        message: `${activeMember} ha ${actionLabel} "${payload.name}"${payload.quantity > 1 ? ` (x${payload.quantity})` : ''}.`,
         targetTab: 'attrezzatura'
       });
-      showToast(`"${payload.name}" aggiunto all'attrezzatura!`);
+      showToast(`"${payload.name}" salvato!`);
     }
 
     setIsGearModalOpen(false);
@@ -889,6 +944,42 @@ export function App() {
       doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`, item.id),
       { bringToLive: !item.bringToLive }
     );
+  };
+
+  const handleToggleGearPacked = async (item) => {
+    if (!user) return;
+    await updateDoc(
+      doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`, item.id),
+      { packedForLive: !item.packedForLive }
+    );
+  };
+
+  const handleResetAllPacked = async () => {
+    if (!user) return;
+    const packed = gearItems.filter(i => i.packedForLive);
+    if (packed.length === 0) return;
+    const batch = writeBatch(db);
+    packed.forEach(item => {
+      batch.update(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`, item.id), {
+        packedForLive: false
+      });
+    });
+    await batch.commit();
+    showToast('Spunte Checklist Live azzerate per il prossimo concerto!', 'info');
+  };
+
+  const handleMarkGearAcquired = async (item) => {
+    if (!user) return;
+    await updateDoc(
+      doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}gear`, item.id),
+      {
+        availability: 'Disponibile',
+        status: 'Pronto per live',
+        bringToLive: true,
+        priority: ''
+      }
+    );
+    showToast(`"${item.name}" spostato tra gli oggetti disponibili!`);
   };
 
   const handleDeleteGear = async (item) => {
@@ -1275,7 +1366,7 @@ export function App() {
             { id: 'repertorio', label: 'Repertorio', icon: Music, count: songs.length },
             { id: 'setlist', label: 'Setlist & Palco', icon: ListMusic, count: setlists.length },
             { id: 'concerti', label: 'Concerti', icon: Mic2, count: concerts.length },
-            { id: 'attrezzatura', label: 'Attrezzatura', icon: Speaker, count: gearSummary.totalPieces },
+            { id: 'attrezzatura', label: 'Attrezzatura', icon: Speaker, count: gearSummary.livePieces },
             { id: 'calendario', label: 'Calendario', icon: CalendarIcon },
             { id: 'cassa', label: 'Cassa Comune', icon: Wallet, badge: `€${financeStats.overallBalance}` },
           ].map(tab => {
@@ -1369,7 +1460,7 @@ export function App() {
                 { id: 'repertorio', title: 'Repertorio', icon: Music, stat: `${songs.length} brani • ${proposals.length} proposte` },
                 { id: 'setlist', title: 'Setlist & Palco', icon: ListMusic, stat: `${setlists.length} scalette` },
                 { id: 'concerti', title: 'Concerti', icon: Mic2, stat: `${concerts.length} live` },
-                { id: 'attrezzatura', title: 'Attrezzatura', icon: Speaker, stat: `${gearSummary.totalPieces} pezzi (${gearSummary.livePieces} live)` },
+                { id: 'attrezzatura', title: 'Attrezzatura', icon: Speaker, stat: `${gearSummary.livePieces} live • ${gearSummary.missing.length} da procurare` },
                 { id: 'calendario', title: 'Calendario', icon: CalendarIcon, stat: `${activeCalendarReminders.length} promemoria` },
                 { id: 'cassa', title: 'Cassa Comune', icon: Wallet, stat: `Saldo € ${financeStats.overallBalance.toLocaleString('it-IT', { minimumFractionDigits: 2 })}` },
               ].map(card => {
@@ -2222,184 +2313,508 @@ export function App() {
         )}
 
         {activeTab === 'attrezzatura' && (
-          <div className="space-y-5">
-            <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
-              <div>
+          <div className="space-y-4">
+            {/* HEADER + CTA PRINCIPALE */}
+            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex items-center justify-between gap-3">
+              <div className="min-w-0">
                 <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2">
-                  <Speaker className="w-5 h-5 text-[#C8A252]" /> Attrezzatura Band & Componenti
+                  <Speaker className="w-5 h-5 text-[#C8A252] shrink-0" />
+                  <span className="truncate">Attrezzatura</span>
                 </h2>
-                <p className="text-xs text-[#9BA3B0] mt-0.5">
-                  Totale censiti: <strong className="text-[#F5F2EB]">{gearSummary.totalPieces} pezzi</strong> • Band (Comune): <strong className="text-[#8EC0DB]">{gearSummary.bandPieces}</strong> • Checklist Live: <strong className="text-[#C8A252]">{gearSummary.livePieces}</strong>
+                <p className="text-xs text-[#9BA3B0] mt-0.5 truncate">
+                  Live: <strong className="text-[#E6C77E]">{gearSummary.livePieces} pz</strong> • Mancanti: <strong className="text-[#E88D8D]">{gearSummary.missing.length}</strong> • Nostri: <strong className="text-[#8EC0DB]">{gearSummary.totalPieces} pz</strong>
                 </p>
               </div>
               <button
                 type="button"
-                onClick={openNewGearModal}
-                className="px-4 py-2.5 rounded-xl bg-[#C8A252] hover:bg-[#d8b15e] text-[#08090C] text-xs font-black flex items-center gap-1.5 self-start md:self-auto transition"
+                onClick={() => openNewGearModal(gearSubView === 'missing' ? { availability: 'Da noleggiare', bringToLive: true } : {})}
+                className="px-3.5 py-2.5 rounded-xl bg-[#C8A252] hover:bg-[#d8b15e] text-[#08090C] text-xs font-black flex items-center gap-1.5 shrink-0 transition"
               >
-                <Plus className="w-4 h-4" /> Aggiungi Attrezzatura
+                <Plus className="w-4 h-4" />
+                <span>Aggiungi</span>
               </button>
             </div>
 
-            <div className="flex flex-col lg:flex-row gap-3">
-              <div className="relative flex-1">
-                <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3.5 top-1/2 -translate-y-1/2" />
-                <input
-                  type="text"
-                  placeholder="Cerca microfono, chitarra, cavi XLR, aste, IEM, mixer, tablet..."
-                  value={gearSearch}
-                  onChange={(e) => setGearSearch(e.target.value)}
-                  className="w-full bg-[#13171F] border border-[#232B38] rounded-xl pl-10 pr-4 py-2.5 text-sm text-[#F5F2EB] outline-none"
-                />
-              </div>
-
-              <select
-                aria-label="Filtra proprietario attrezzatura"
-                value={gearOwnerFilter}
-                onChange={(e) => setGearOwnerFilter(e.target.value)}
-                className="bg-[#13171F] border border-[#232B38] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#F5F2EB] outline-none"
-              >
-                <option value="ALL">Tutta ({gearItems.length})</option>
-                <option value="BAND">🎛️ Band (Comune)</option>
-                {BAND_MEMBERS.map(m => (
-                  <option key={m.id} value={m.id}>{m.name}</option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filtra categoria attrezzatura"
-                value={gearCategoryFilter}
-                onChange={(e) => setGearCategoryFilter(e.target.value)}
-                className="bg-[#13171F] border border-[#232B38] rounded-xl px-3.5 py-2.5 text-xs font-bold text-[#F5F2EB] outline-none"
-              >
-                <option value="ALL">Tutte le categorie</option>
-                {GEAR_CATEGORIES.map(cat => (
-                  <option key={cat} value={cat}>{cat}</option>
-                ))}
-              </select>
-
+            {/* 3 TAB MOBILE-FIRST */}
+            <div className="grid grid-cols-3 gap-1.5 bg-[#13171F] p-1.5 rounded-2xl border border-[#232B38]">
               <button
                 type="button"
-                onClick={() => setGearOnlyLiveChecklist(v => !v)}
-                className={`px-3.5 py-2.5 rounded-xl text-xs font-bold border flex items-center gap-2 whitespace-nowrap transition ${
-                  gearOnlyLiveChecklist
-                    ? 'bg-[#C8A252]/20 border-[#C8A252] text-[#E6C77E]'
-                    : 'bg-[#13171F] border-[#232B38] text-[#9BA3B0] hover:text-white'
+                onClick={() => setGearSubView('checklist')}
+                className={`py-2.5 px-2 rounded-xl text-xs font-black flex flex-col sm:flex-row items-center justify-center gap-1 transition ${
+                  gearSubView === 'checklist'
+                    ? 'bg-[#C8A252] text-[#08090C]'
+                    : 'text-[#9BA3B0] hover:text-white'
                 }`}
               >
-                <CheckSquare className="w-4 h-4" />
-                <span>Solo da portare Live</span>
+                <CheckSquare className="w-4 h-4 shrink-0" />
+                <span className="truncate">Checklist Live</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  gearSubView === 'checklist' ? 'bg-[#08090C]/20 text-[#08090C]' : 'bg-[#1D2430] text-[#D4D8DF]'
+                }`}>
+                  {gearSummary.checklist.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setGearSubView('missing')}
+                className={`py-2.5 px-2 rounded-xl text-xs font-black flex flex-col sm:flex-row items-center justify-center gap-1 transition ${
+                  gearSubView === 'missing'
+                    ? 'bg-[#C94A4A] text-white'
+                    : 'text-[#9BA3B0] hover:text-white'
+                }`}
+              >
+                <ShoppingCart className="w-4 h-4 shrink-0" />
+                <span className="truncate">Manca / Noleggio</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  gearSubView === 'missing' ? 'bg-black/25 text-white' : 'bg-[#3A1D24] text-[#E88D8D]'
+                }`}>
+                  {gearSummary.missing.length}
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setGearSubView('inventory')}
+                className={`py-2.5 px-2 rounded-xl text-xs font-black flex flex-col sm:flex-row items-center justify-center gap-1 transition ${
+                  gearSubView === 'inventory'
+                    ? 'bg-[#4E7D96] text-white'
+                    : 'text-[#9BA3B0] hover:text-white'
+                }`}
+              >
+                <PackageCheck className="w-4 h-4 shrink-0" />
+                <span className="truncate">Inventario</span>
+                <span className={`text-[10px] px-1.5 py-0.2 rounded-full ${
+                  gearSubView === 'inventory' ? 'bg-black/25 text-white' : 'bg-[#1D2430] text-[#D4D8DF]'
+                }`}>
+                  {gearItems.length}
+                </span>
               </button>
             </div>
 
-            {filteredGear.length === 0 ? (
-              <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-10 text-center space-y-3">
-                <Speaker className="w-10 h-10 text-[#697485] mx-auto" />
-                <p className="text-sm text-[#9BA3B0]">
-                  Nessuna attrezzatura trovata con i filtri selezionati.
-                </p>
-                <button
-                  type="button"
-                  onClick={openNewGearModal}
-                  className="px-4 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-xs font-bold text-[#C8A252] border border-[#232B38]"
-                >
-                  + Inserisci il primo strumento o accessorio
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-                {filteredGear.map(item => {
-                  const memberObj = BAND_MEMBERS.find(m => m.id === item.owner);
-                  const isBandGear = item.owner === 'BAND';
-                  return (
+            {/* VISTA 1: CHECKLIST LIVE */}
+            {gearSubView === 'checklist' && (
+              <div className="space-y-3.5">
+                <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-3.5 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-black text-[#F5F2EB]">
+                      Pronti / Caricati: <span className="text-[#C8A252]">{gearSummary.packedCount} / {gearSummary.checklist.length}</span>
+                    </span>
+                    {gearSummary.packedCount > 0 && (
+                      <button
+                        type="button"
+                        onClick={handleResetAllPacked}
+                        className="text-[11px] font-bold text-[#9BA3B0] hover:text-[#E6C77E] flex items-center gap-1"
+                      >
+                        <RotateCcw className="w-3 h-3" /> Azzera spunte
+                      </button>
+                    )}
+                  </div>
+                  <div className="w-full h-2.5 bg-[#08090C] rounded-full overflow-hidden border border-[#232B38]">
                     <div
-                      key={item.id}
-                      className="bg-[#13171F] border border-[#232B38] hover:border-[#C8A252]/60 rounded-2xl p-4 flex flex-col justify-between space-y-3 transition"
+                      className="h-full bg-gradient-to-r from-[#4E7D96] to-[#C8A252] transition-all duration-300"
+                      style={{
+                        width: `${gearSummary.checklist.length > 0 ? Math.round((gearSummary.packedCount / gearSummary.checklist.length) * 100) : 0}%`
+                      }}
+                    />
+                  </div>
+
+                  {/* Pill filtro proprietario orizzontali */}
+                  <div className="flex items-center gap-1.5 overflow-x-auto pt-1 pb-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setGearOwnerFilter('ALL')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap border transition ${
+                        gearOwnerFilter === 'ALL'
+                          ? 'bg-[#F5F2EB] text-[#08090C] border-[#F5F2EB]'
+                          : 'bg-[#08090C] text-[#9BA3B0] border-[#232B38]'
+                      }`}
                     >
-                      <div>
-                        <div className="flex items-start justify-between gap-2">
-                          <div className="flex items-center gap-2 flex-wrap">
-                            {isBandGear ? (
-                              <span className="px-2.5 py-0.5 rounded-lg bg-[#4E7D96]/25 border border-[#4E7D96]/50 text-[#8EC0DB] text-[11px] font-black uppercase">
-                                🎛️ Band (Comune)
-                              </span>
-                            ) : (
-                              <span className={`px-2.5 py-0.5 rounded-lg text-white text-[11px] font-black uppercase ${memberObj?.color || 'bg-zinc-700'}`}>
-                                {item.owner}
-                              </span>
-                            )}
-                            <span className="text-[11px] font-bold text-[#9BA3B0] bg-[#08090C] px-2 py-0.5 rounded-lg border border-[#232B38]">
-                              {item.category}
+                      Tutti ({gearSummary.checklist.length})
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setGearOwnerFilter('BAND')}
+                      className={`px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap border transition ${
+                        gearOwnerFilter === 'BAND'
+                          ? 'bg-[#4E7D96] text-white border-[#8EC0DB]'
+                          : 'bg-[#08090C] text-[#9BA3B0] border-[#232B38]'
+                      }`}
+                    >
+                      Band ({gearSummary.checklist.filter(i => i.owner === 'BAND').length})
+                    </button>
+                    {BAND_MEMBERS.map(m => {
+                      const count = gearSummary.checklist.filter(i => i.owner === m.id).length;
+                      if (count === 0 && gearOwnerFilter !== m.id) return null;
+                      return (
+                        <button
+                          key={m.id}
+                          type="button"
+                          onClick={() => setGearOwnerFilter(m.id)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black whitespace-nowrap border transition ${
+                            gearOwnerFilter === m.id
+                              ? `${m.color} text-white border-white/60`
+                              : 'bg-[#08090C] text-[#9BA3B0] border-[#232B38]'
+                          }`}
+                        >
+                          {m.name} ({count})
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {checklistFilteredGear.length === 0 ? (
+                  <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-8 text-center space-y-2.5">
+                    <CheckSquare className="w-9 h-9 text-[#697485] mx-auto" />
+                    <p className="text-sm text-[#9BA3B0]">Nessun oggetto nella Checklist Live per questo filtro.</p>
+                    <button
+                      type="button"
+                      onClick={() => openNewGearModal({ bringToLive: true })}
+                      className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold text-[#C8A252] border border-[#232B38]"
+                    >
+                      + Aggiungi oggetto alla Checklist
+                    </button>
+                  </div>
+                ) : (
+                  <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
+                    {checklistFilteredGear.map(item => {
+                      const memberObj = BAND_MEMBERS.find(m => m.id === item.owner);
+                      const isBand = item.owner === 'BAND';
+                      const isMissingItem = item.availability === 'Da noleggiare' || item.availability === 'Da comprare';
+                      const isPacked = Boolean(item.packedForLive);
+
+                      return (
+                        <div
+                          key={item.id}
+                          className={`px-3.5 py-3 flex items-center justify-between gap-3 transition ${
+                            isPacked ? 'bg-emerald-950/20' : 'hover:bg-[#19202B]'
+                          }`}
+                        >
+                          <button
+                            type="button"
+                            onClick={() => handleToggleGearPacked(item)}
+                            className="flex items-center gap-3 min-w-0 flex-1 text-left"
+                          >
+                            <span
+                              className={`w-6 h-6 rounded-lg border-2 flex items-center justify-center shrink-0 transition ${
+                                isPacked
+                                  ? 'bg-emerald-500 border-emerald-400 text-[#08090C]'
+                                  : 'bg-[#08090C] border-[#384357] text-transparent'
+                              }`}
+                            >
+                              <Check className="w-4 h-4 stroke-[3]" />
                             </span>
+
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span className={`font-black text-sm leading-snug ${isPacked ? 'line-through text-[#9BA3B0]' : 'text-[#F5F2EB]'}`}>
+                                  {item.name}
+                                </span>
+                                {Number(item.quantity) > 1 && (
+                                  <span className="text-xs font-black text-[#E6C77E] bg-[#C8A252]/20 px-1.5 py-0.2 rounded">
+                                    x{item.quantity}
+                                  </span>
+                                )}
+                                {isBand ? (
+                                  <span className="px-2 py-0.5 rounded bg-[#4E7D96]/25 text-[#8EC0DB] text-[10px] font-black uppercase">
+                                    BAND
+                                  </span>
+                                ) : (
+                                  <span className={`px-2 py-0.5 rounded text-white text-[10px] font-black uppercase ${memberObj?.color || 'bg-zinc-700'}`}>
+                                    {item.owner}
+                                  </span>
+                                )}
+                              </div>
+
+                              <div className="flex items-center gap-2 mt-0.5 text-[11px] flex-wrap">
+                                {isMissingItem ? (
+                                  <span className="text-[#FF8A8A] font-bold">
+                                    ⚠️ {item.availability}
+                                  </span>
+                                ) : isPacked ? (
+                                  <span className="text-emerald-400 font-bold">Pronto / Caricato</span>
+                                ) : (
+                                  <span className="text-[#C8A252] font-semibold">Da caricare</span>
+                                )}
+                                {item.notes && (
+                                  <span className="text-[#9BA3B0] truncate max-w-[200px]">• {item.notes}</span>
+                                )}
+                              </div>
+                            </div>
+                          </button>
+
+                          <button
+                            type="button"
+                            onClick={() => openEditGearModal(item)}
+                            title="Modifica oggetto"
+                            className="p-2 rounded-xl text-[#9BA3B0] hover:text-white hover:bg-[#19202B] shrink-0"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* VISTA 2: MANCA / DA NOLEGGIARE O COMPRARE */}
+            {gearSubView === 'missing' && (
+              <div className="space-y-3.5">
+                <div className="bg-[#2A151B]/60 border border-[#C94A4A]/50 rounded-2xl p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <div className="text-sm font-black text-[#F5F2EB]">
+                      {gearSummary.toRent.length} Da noleggiare • {gearSummary.toBuy.length} Da comprare
+                    </div>
+                    <p className="text-xs text-[#E88D8D] mt-0.5">
+                      Stima spesa indicativa: <strong>€ {gearSummary.estimatedMissingCost.toLocaleString('it-IT')}</strong>
+                    </p>
+                  </div>
+
+                  <div className="flex items-center gap-1.5 flex-wrap">
+                    {[
+                      { id: 'ALL', label: `Tutti (${gearSummary.missing.length})` },
+                      { id: 'Da noleggiare', label: `Noleggio (${gearSummary.toRent.length})` },
+                      { id: 'Da comprare', label: `Acquisto (${gearSummary.toBuy.length})` }
+                    ].map(f => (
+                      <button
+                        key={f.id}
+                        type="button"
+                        onClick={() => setGearMissingFilter(f.id)}
+                        className={`px-3 py-1.5 rounded-xl text-xs font-black border transition ${
+                          gearMissingFilter === f.id
+                            ? 'bg-[#C94A4A] text-white border-[#E88D8D]'
+                            : 'bg-[#08090C] text-[#D4D8DF] border-[#232B38]'
+                        }`}
+                      >
+                        {f.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+
+                {missingFilteredGear.length === 0 ? (
+                  <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-8 text-center space-y-2.5">
+                    <CircleAlert className="w-9 h-9 text-[#697485] mx-auto" />
+                    <p className="text-sm text-[#9BA3B0]">Nessun oggetto mancante o da noleggiare al momento.</p>
+                    <button
+                      type="button"
+                      onClick={() => openNewGearModal({ availability: 'Da noleggiare', bringToLive: true })}
+                      className="px-4 py-2 rounded-xl bg-[#C94A4A] text-xs font-black text-white"
+                    >
+                      + Segnala cosa manca per i live
+                    </button>
+                  </div>
+                ) : (
+                  <div className="space-y-2.5">
+                    {missingFilteredGear.map(item => {
+                      const isRent = item.availability === 'Da noleggiare';
+                      return (
+                        <div
+                          key={item.id}
+                          className="bg-[#13171F] border border-[#232B38] rounded-2xl p-4 flex flex-col gap-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <div className="flex items-center gap-2 flex-wrap">
+                                <span
+                                  className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase border ${
+                                    isRent
+                                      ? 'bg-[#3A1D24] border-[#C94A4A] text-[#FF8A8A]'
+                                      : 'bg-[#2B2415] border-[#C8A252] text-[#E6C77E]'
+                                  }`}
+                                >
+                                  {item.availability}
+                                </span>
+                                {item.priority && (
+                                  <span className="text-[11px] font-bold text-[#9BA3B0]">
+                                    Priorità: <strong className="text-[#F5F2EB]">{item.priority}</strong>
+                                  </span>
+                                )}
+                                {item.estimatedCost !== null && item.estimatedCost !== undefined && item.estimatedCost !== '' && (
+                                  <span className="text-xs font-black text-[#8EC0DB]">
+                                    ~€ {Number(item.estimatedCost).toLocaleString('it-IT')}
+                                  </span>
+                                )}
+                              </div>
+
+                              <h3 className="font-black text-base text-[#F5F2EB] mt-1.5">
+                                {item.name} {Number(item.quantity) > 1 ? `(x${item.quantity})` : ''}
+                              </h3>
+                              {item.notes && (
+                                <p className="text-xs text-[#9BA3B0] mt-1">{item.notes}</p>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-1 shrink-0">
+                              <button
+                                type="button"
+                                onClick={() => openEditGearModal(item)}
+                                title="Modifica"
+                                className="p-1.5 rounded-lg text-[#9BA3B0] hover:text-white hover:bg-[#19202B]"
+                              >
+                                <Edit3 className="w-4 h-4" />
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteGear(item)}
+                                title="Elimina"
+                                className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A]"
+                              >
+                                <Trash2 className="w-4 h-4" />
+                              </button>
+                            </div>
                           </div>
 
-                          <div className="flex items-center gap-1 shrink-0">
+                          <div className="flex items-center justify-between pt-2 border-t border-[#1D2430] gap-2">
+                            <span className="text-[11px] text-[#9BA3B0]">
+                              Assegnato a: <strong className="text-[#F5F2EB]">{item.owner === 'BAND' ? 'Band' : item.owner}</strong>
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() => handleMarkGearAcquired(item)}
+                              className="px-3 py-1.5 rounded-xl bg-emerald-950/80 hover:bg-emerald-900 border border-emerald-700/60 text-emerald-300 text-xs font-black flex items-center gap-1.5 transition"
+                            >
+                              <Check className="w-3.5 h-3.5" />
+                              <span>Segna come Risolto / Preso</span>
+                            </button>
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* VISTA 3: INVENTARIO COMPLETO */}
+            {gearSubView === 'inventory' && (
+              <div className="space-y-3.5">
+                <div className="flex flex-col sm:flex-row gap-2">
+                  <div className="relative flex-1">
+                    <Search className="w-4 h-4 text-[#9BA3B0] absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <input
+                      type="text"
+                      placeholder="Cerca strumento, cavo, microfono..."
+                      value={gearSearch}
+                      onChange={(e) => setGearSearch(e.target.value)}
+                      className="w-full bg-[#13171F] border border-[#232B38] rounded-xl pl-9 pr-8 py-2.5 text-sm text-[#F5F2EB] outline-none focus:border-[#C8A252]"
+                    />
+                    {gearSearch && (
+                      <button
+                        type="button"
+                        onClick={() => setGearSearch('')}
+                        className="text-[#9BA3B0] hover:text-white absolute right-2.5 top-1/2 -translate-y-1/2"
+                      >
+                        <X className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="flex gap-2">
+                    <select
+                      aria-label="Filtra proprietario"
+                      value={gearOwnerFilter}
+                      onChange={(e) => setGearOwnerFilter(e.target.value)}
+                      className="bg-[#13171F] border border-[#232B38] rounded-xl px-3 py-2.5 text-xs font-bold text-[#F5F2EB] flex-1"
+                    >
+                      <option value="ALL">Chi: Tutti</option>
+                      <option value="BAND">Band (Comune)</option>
+                      {BAND_MEMBERS.map(m => (
+                        <option key={m.id} value={m.id}>{m.name}</option>
+                      ))}
+                    </select>
+
+                    <select
+                      aria-label="Filtra categoria"
+                      value={gearCategoryFilter}
+                      onChange={(e) => setGearCategoryFilter(e.target.value)}
+                      className="bg-[#13171F] border border-[#232B38] rounded-xl px-3 py-2.5 text-xs font-bold text-[#F5F2EB] flex-1"
+                    >
+                      <option value="ALL">Categoria: Tutte</option>
+                      {GEAR_CATEGORIES.map(cat => (
+                        <option key={cat} value={cat}>{cat}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+
+                {inventoryFilteredGear.length === 0 ? (
+                  <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-8 text-center text-sm text-[#9BA3B0]">
+                    Nessun oggetto trovato con questi filtri.
+                  </div>
+                ) : (
+                  <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
+                    {inventoryFilteredGear.map(item => {
+                      const memberObj = BAND_MEMBERS.find(m => m.id === item.owner);
+                      const isBand = item.owner === 'BAND';
+                      const isMissingItem = item.availability === 'Da noleggiare' || item.availability === 'Da comprare';
+
+                      return (
+                        <div
+                          key={item.id}
+                          onClick={() => openEditGearModal(item)}
+                          className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] cursor-pointer transition"
+                        >
+                          <div className="min-w-0 flex-1">
+                            <div className="flex items-center gap-2 flex-wrap">
+                              <span className="font-black text-sm text-[#F5F2EB] truncate">
+                                {item.name}
+                              </span>
+                              {Number(item.quantity) > 1 && (
+                                <span className="text-xs font-black text-[#E6C77E] bg-[#C8A252]/20 px-1.5 py-0.2 rounded">
+                                  x{item.quantity}
+                                </span>
+                              )}
+                              {isBand ? (
+                                <span className="px-2 py-0.5 rounded bg-[#4E7D96]/25 text-[#8EC0DB] text-[10px] font-black uppercase">
+                                  BAND
+                                </span>
+                              ) : (
+                                <span className={`px-2 py-0.5 rounded text-white text-[10px] font-black uppercase ${memberObj?.color || 'bg-zinc-700'}`}>
+                                  {item.owner}
+                                </span>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2 mt-0.5 text-[11px] text-[#9BA3B0] flex-wrap">
+                              <span>{item.category}</span>
+                              {isMissingItem ? (
+                                <span className="text-[#FF8A8A] font-bold">• {item.availability}</span>
+                              ) : (
+                                <span className="text-emerald-400">• {item.status || 'Pronto per live'}</span>
+                              )}
+                            </div>
+                          </div>
+
+                          <div className="flex items-center gap-1.5 shrink-0" onClick={(e) => e.stopPropagation()}>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleGearLive(item)}
+                              title="Includi/Rimuovi dalla Checklist Live"
+                              className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition ${
+                                item.bringToLive
+                                  ? 'bg-[#C8A252]/20 border-[#C8A252]/60 text-[#E6C77E]'
+                                  : 'bg-[#08090C] border-[#232B38] text-[#697485]'
+                              }`}
+                            >
+                              {item.bringToLive ? 'Live ✓' : '+ Live'}
+                            </button>
                             <button
                               type="button"
                               onClick={() => openEditGearModal(item)}
-                              title="Modifica"
-                              className="p-1.5 rounded-lg text-[#9BA3B0] hover:text-white hover:bg-[#19202B]"
+                              className="p-1.5 text-[#9BA3B0] hover:text-white"
                             >
                               <Edit3 className="w-4 h-4" />
                             </button>
-                            <button
-                              type="button"
-                              onClick={() => handleDeleteGear(item)}
-                              title="Elimina"
-                              className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A] hover:bg-[#3A1D24]/40"
-                            >
-                              <Trash2 className="w-4 h-4" />
-                            </button>
                           </div>
                         </div>
-
-                        <div className="mt-2.5 flex items-baseline gap-2">
-                          {Number(item.quantity) > 1 && (
-                            <span className="px-2 py-0.5 rounded-md bg-[#C8A252]/20 text-[#E6C77E] text-xs font-black shrink-0">
-                              {item.quantity}x
-                            </span>
-                          )}
-                          <h3 className="font-black text-base text-[#F5F2EB] leading-snug">
-                            {item.name}
-                          </h3>
-                        </div>
-
-                        {item.notes && (
-                          <p className="mt-1.5 text-xs text-[#9BA3B0] leading-relaxed">
-                            {item.notes}
-                          </p>
-                        )}
-                      </div>
-
-                      <div className="pt-2.5 border-t border-[#1D2430] flex items-center justify-between gap-2">
-                        <span
-                          className={`text-[11px] font-bold px-2 py-0.5 rounded-md ${
-                            item.status === 'Da revisionare'
-                              ? 'bg-[#C94A4A]/20 text-[#E88D8D]'
-                              : item.status === 'In sala prove'
-                              ? 'bg-[#4E7D96]/20 text-[#8EC0DB]'
-                              : 'bg-emerald-950/70 text-emerald-300'
-                          }`}
-                        >
-                          {item.status || 'Pronto per live'}
-                        </span>
-
-                        <button
-                          type="button"
-                          onClick={() => handleToggleGearLive(item)}
-                          className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition flex items-center gap-1.5 ${
-                            item.bringToLive
-                              ? 'bg-[#C8A252]/20 border-[#C8A252]/60 text-[#E6C77E]'
-                              : 'bg-[#08090C] border-[#232B38] text-[#697485] hover:text-[#9BA3B0]'
-                          }`}
-                        >
-                          <Check className="w-3 h-3" />
-                          <span>{item.bringToLive ? 'Lista Live' : 'Non in lista'}</span>
-                        </button>
-                      </div>
-                    </div>
-                  );
-                })}
+                      );
+                    })}
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -3302,7 +3717,7 @@ export function App() {
                 <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Oggetto / Strumento *</label>
                 <input
                   required
-                  placeholder="Es. Shure SM58, Cavi XLR 5m, Behringer XR18, Boss VE-22..."
+                  placeholder="Es. Shure SM58, Cavi XLR 6m, Mixer PA di riserva..."
                   value={editingGear.name}
                   onChange={e => setEditingGear({ ...editingGear, name: e.target.value })}
                   className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
@@ -3311,19 +3726,34 @@ export function App() {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Proprietario *</label>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Disponibilità</label>
+                  <select
+                    value={editingGear.availability || 'Disponibile'}
+                    onChange={e => setEditingGear({ ...editingGear, availability: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  >
+                    {GEAR_AVAILABILITY.map(av => (
+                      <option key={av} value={av}>{av}</option>
+                    ))}
+                  </select>
+                </div>
+
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Proprietario / Responsabile *</label>
                   <select
                     value={editingGear.owner}
                     onChange={e => setEditingGear({ ...editingGear, owner: e.target.value })}
                     className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
                   >
-                    <option value="BAND">🎛️ Band (Strumentazione Comune)</option>
+                    <option value="BAND">🎛️ Band (Comune)</option>
                     {BAND_MEMBERS.map(m => (
                       <option key={m.id} value={m.id}>{m.name} ({m.shortRole})</option>
                     ))}
                   </select>
                 </div>
+              </div>
 
+              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Categoria</label>
                   <select
@@ -3336,9 +3766,7 @@ export function App() {
                     ))}
                   </select>
                 </div>
-              </div>
 
-              <div className="grid grid-cols-2 gap-3">
                 <div>
                   <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Quantità</label>
                   <input
@@ -3349,9 +3777,39 @@ export function App() {
                     className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
                   />
                 </div>
+              </div>
 
+              {editingGear.availability && editingGear.availability !== 'Disponibile' ? (
+                <div className="grid grid-cols-2 gap-3">
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#E88D8D] mb-1">Priorità</label>
+                    <select
+                      value={editingGear.priority || 'Media'}
+                      onChange={e => setEditingGear({ ...editingGear, priority: e.target.value })}
+                      className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                    >
+                      {GEAR_PRIORITIES.map(p => (
+                        <option key={p} value={p}>{p}</option>
+                      ))}
+                    </select>
+                  </div>
+
+                  <div>
+                    <label className="block text-[11px] font-bold text-[#8EC0DB] mb-1">Costo stimato (€)</label>
+                    <input
+                      type="number"
+                      min="0"
+                      step="1"
+                      placeholder="Es. 60"
+                      value={editingGear.estimatedCost}
+                      onChange={e => setEditingGear({ ...editingGear, estimatedCost: e.target.value })}
+                      className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                    />
+                  </div>
+                </div>
+              ) : (
                 <div>
-                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Stato</label>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Stato attuale</label>
                   <select
                     value={editingGear.status}
                     onChange={e => setEditingGear({ ...editingGear, status: e.target.value })}
@@ -3362,12 +3820,12 @@ export function App() {
                     ))}
                   </select>
                 </div>
-              </div>
+              )}
 
               <label className="flex items-center justify-between p-3 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
                 <div>
-                  <span className="text-xs font-black text-[#E6C77E] block">✅ Da portare nei concerti (Checklist Live)</span>
-                  <span className="text-[11px] text-[#9BA3B0]">Spunta se serve sul palco durante i live</span>
+                  <span className="text-xs font-black text-[#E6C77E] block">✅ Includi nella Checklist Live</span>
+                  <span className="text-[11px] text-[#9BA3B0]">Mostra tra le cose da portare ai concerti</span>
                 </div>
                 <input
                   type="checkbox"
@@ -3378,30 +3836,47 @@ export function App() {
               </label>
 
               <div>
-                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note / Dettagli tecnici</label>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note brevi</label>
                 <textarea
                   rows={2}
-                  placeholder="Es. Canale mixer, lunghezza cavo, alimentatore incluso, custodia..."
+                  placeholder="Es. Canale mixer, fornitore service, modello, custodia..."
                   value={editingGear.notes}
                   onChange={e => setEditingGear({ ...editingGear, notes: e.target.value })}
                   className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white resize-none"
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
-                <button
-                  type="button"
-                  onClick={() => { setIsGearModalOpen(false); setEditingGear(null); }}
-                  className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
-                >
-                  Annulla
-                </button>
-                <button
-                  type="submit"
-                  className="px-5 py-2 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black"
-                >
-                  Salva Attrezzatura
-                </button>
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#1D2430]">
+                {editingGear.id ? (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = editingGear;
+                      setIsGearModalOpen(false);
+                      setEditingGear(null);
+                      handleDeleteGear(target);
+                    }}
+                    className="px-3.5 py-2 rounded-xl bg-[#3A1D24] hover:bg-[#C94A4A] text-[#F0A3A3] hover:text-white text-xs font-bold flex items-center gap-1"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Elimina
+                  </button>
+                ) : <div />}
+
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => { setIsGearModalOpen(false); setEditingGear(null); }}
+                    className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
+                  >
+                    Annulla
+                  </button>
+                  <button
+                    type="submit"
+                    className="px-5 py-2 rounded-xl bg-[#C8A252] text-[#08090C] text-xs font-black"
+                  >
+                    Salva
+                  </button>
+                </div>
               </div>
             </form>
           </div>
