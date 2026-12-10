@@ -1705,7 +1705,6 @@ export function App() {
               <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
                 {proposals.map((prop, idx) => {
                   const yesCount = Object.values(prop.votes || {}).filter(v => v === 'yes').length;
-                  const propLink = prop.link || prop.songLink || '';
                   return (
                     <div key={prop.id} onClick={() => setSelectedPropModal(prop)} className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] cursor-pointer">
                       <div className="flex items-center gap-2.5 min-w-0">
@@ -1715,35 +1714,7 @@ export function App() {
                         {prop.artist && <span className="text-xs text-[#9BA3B0] truncate">— {prop.artist}</span>}
                       </div>
                       <div className="flex items-center gap-2 shrink-0">
-                        {propLink && (
-                          <a
-                            href={propLink}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                            onClick={(e) => e.stopPropagation()}
-                            title="Apri link canzone"
-                            className="p-1.5 text-[#8EC0DB] hover:text-[#E6C77E]"
-                          >
-                            <ExternalLink className="w-4 h-4" />
-                          </a>
-                        )}
                         <span className="text-xs font-bold text-[#8EC0DB] bg-[#4E7D96]/15 px-2 py-0.5 rounded-lg">👍 {yesCount}</span>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); openEditPropModal(prop); }}
-                          title="Modifica proposta"
-                          className="p-1.5 text-[#9BA3B0] hover:text-white"
-                        >
-                          <Edit3 className="w-4 h-4" />
-                        </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleDeleteProposal(prop); }}
-                          title="Elimina proposta"
-                          className="p-1.5 text-[#697485] hover:text-[#C94A4A]"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </div>
                     </div>
                   );
