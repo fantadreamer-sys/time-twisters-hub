@@ -8,7 +8,8 @@ import {
   setDoc,
   updateDoc,
   deleteDoc,
-  writeBatch
+  writeBatch,
+  arrayUnion
 } from 'firebase/firestore';
 import {
   Home, Music, Sparkles, ListMusic, Mic2, Calendar as CalendarIcon, Wallet,
@@ -206,6 +207,7 @@ export function App() {
   const [notifSettings, setNotifSettings] = useState(DEFAULT_NOTIF_SETTINGS);
   const [isRestoringBackup, setIsRestoringBackup] = useState(false);
   const [isClearingNotifs, setIsClearingNotifs] = useState(false);
+  const [isImportingPastConcerts, setIsImportingPastConcerts] = useState(false);
   const backupFileInputRef = useRef(null);
 
   const [songs, setSongs] = useState([]);
@@ -292,6 +294,12 @@ export function App() {
     navigator.serviceWorker.addEventListener('message', onMessage);
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, []);
+
+  // Resetta la cache delle notifiche viste quando cambia il profilo attivo
+  useEffect(() => {
+    isFirstNotifLoadRef.current = true;
+    knownNotifIdsRef.current = new Set();
+  }, [activeMember]);
 
   const toggleFieldInList = (setter, fieldKey) => {
     if (!fieldKey) return;
@@ -486,7 +494,8 @@ export function App() {
         type, title, message, targetTab,
         author: activeMember,
         createdAt: new Date().toISOString(),
-        readBy: [activeMember]
+        readBy: [activeMember],
+        dismissedBy: []
       });
 
       fetch('/api/send-push', {
@@ -708,9 +717,10 @@ export function App() {
           isFirstNotifLoadRef.current = false;
         } else {
           list.forEach(n => {
+            const isDismissedForMe = Array.isArray(n.dismissedBy) && n.dismissedBy.includes(activeMember);
             if (!knownNotifIdsRef.current.has(n.id)) {
               knownNotifIdsRef.current.add(n.id);
-              if (isNotificationCategoryEnabled(n.type)) {
+              if (!isDismissedForMe && isNotificationCategoryEnabled(n.type)) {
                 showToast(`🔔 ${n.title}: ${n.message}`, 'info');
                 triggerDeviceNotification(`Time Twisters — ${n.title}`, n.message);
               }
@@ -726,11 +736,16 @@ export function App() {
       unsubSongs(); unsubProposals(); unsubConcerts(); unsubSetlists();
       unsubCalendar(); unsubFinances(); unsubGear(); unsubNotifications();
     };
-  }, [user, notifSettings]);
+  }, [user, notifSettings, activeMember]);
 
+  // Notifiche visibili solo per activeMember (esclude quelle nascoste da activeMember)
   const visibleNotifications = useMemo(
-    () => notifications.filter(n => isNotificationCategoryEnabled(n.type)),
-    [notifications, notifSettings]
+    () => notifications.filter(n => {
+      if (!isNotificationCategoryEnabled(n.type)) return false;
+      const dismissedBy = Array.isArray(n.dismissedBy) ? n.dismissedBy : [];
+      return !dismissedBy.includes(activeMember);
+    }),
+    [notifications, notifSettings, activeMember]
   );
 
   const unreadNotifsCount = useMemo(
@@ -743,7 +758,7 @@ export function App() {
     const readBy = notif.readBy || [];
     if (readBy.includes(activeMember)) return;
     await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}notifications`, notif.id), {
-      readBy: [...readBy, activeMember]
+      readBy: arrayUnion(activeMember)
     });
   };
 
@@ -754,27 +769,34 @@ export function App() {
     const batch = writeBatch(db);
     unread.forEach(n => {
       batch.update(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}notifications`, n.id), {
-        readBy: [...(n.readBy || []), activeMember]
+        readBy: arrayUnion(activeMember)
       });
     });
     await batch.commit();
     showToast('Tutte le notifiche segnate come lette');
   };
 
+  // Cancella / nasconde le notifiche SOLO per l'utente attivo (activeMember)
   const handleClearAllNotifications = async () => {
-    if (!user || isClearingNotifs || notifications.length === 0) return;
+    if (!user || isClearingNotifs || visibleNotifications.length === 0) return;
     setIsClearingNotifs(true);
     try {
-      for (let i = 0; i < notifications.length; i += 400) {
-        const chunk = notifications.slice(i, i + 400);
+      for (let i = 0; i < visibleNotifications.length; i += 400) {
+        const chunk = visibleNotifications.slice(i, i + 400);
         const batch = writeBatch(db);
         chunk.forEach(n => {
-          batch.delete(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}notifications`, n.id));
+          knownNotifIdsRef.current.add(n.id);
+          batch.update(
+            doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}notifications`, n.id),
+            {
+              dismissedBy: arrayUnion(activeMember),
+              readBy: arrayUnion(activeMember)
+            }
+          );
         });
         await batch.commit();
       }
-      knownNotifIdsRef.current.clear();
-      showToast('Elenco notifiche svuotato!', 'info');
+      showToast(`Notifiche nascoste per ${activeMember} (restano visibili agli altri membri)`, 'info');
     } catch (err) {
       console.error('Clear notifications error:', err);
       showToast('Errore durante la cancellazione delle notifiche', 'error');
@@ -1212,6 +1234,70 @@ export function App() {
       setSelectedConcertDetail(null);
     }
     showToast(`Concerto "${concert.venue}" eliminato`, 'info');
+  };
+
+  // Sincronizza / importa i concerti esistenti nel Calendario senza duplicati
+  const handleSyncPastConcertsToCalendar = async () => {
+    if (!user || isImportingPastConcerts) return;
+    setIsImportingPastConcerts(true);
+    try {
+      const candidates = concerts.filter(c => c.date);
+      if (candidates.length === 0) {
+        showToast('Nessun concerto con data da importare nel calendario.', 'info');
+        return;
+      }
+
+      const toAdd = candidates.filter((concert) => {
+        const alreadyInCalendar = calendarEvents.some(
+          ev => ev.type === 'C' && (
+            (concert.id && ev.concertId === concert.id) ||
+            (ev.date === concert.date && (
+              (concert.venue && ev.venue === concert.venue) ||
+              (concert.venue && ev.title === `Concerto ${concert.venue}`)
+            ))
+          )
+        );
+        return !alreadyInCalendar;
+      });
+
+      if (toAdd.length === 0) {
+        showToast('Tutti i concerti sono già presenti nel Calendario!', 'info');
+        return;
+      }
+
+      for (let i = 0; i < toAdd.length; i += 400) {
+        const chunk = toAdd.slice(i, i + 400);
+        const batch = writeBatch(db);
+        chunk.forEach((concert) => {
+          const calRef = doc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`));
+          const lineup = Array.isArray(concert.lineup) ? concert.lineup : BAND_MEMBERS.map(m => m.id);
+          batch.set(calRef, {
+            concertId: concert.id,
+            date: concert.date,
+            type: 'C',
+            title: `Concerto ${concert.venue || 'Live'}`,
+            venue: concert.venue || 'Live',
+            city: concert.city || '',
+            status: concert.status || 'Effettuato',
+            soundcheckTime: concert.soundcheckTime || '',
+            startTime: concert.startTime || '',
+            endTime: concert.endTime || '',
+            setlistId: concert.setlistId || '',
+            unavailable: BAND_MEMBERS.map(m => m.id).filter(id => !lineup.includes(id)),
+            notes: concert.notes || '',
+            notifyEnabled: false
+          });
+        });
+        await batch.commit();
+      }
+
+      showToast(`Importati ${toAdd.length} concerti nel Calendario!`);
+    } catch (err) {
+      console.error('Sync concerts to calendar error:', err);
+      showToast('Errore durante l’importazione dei concerti nel calendario', 'error');
+    } finally {
+      setIsImportingPastConcerts(false);
+    }
   };
 
   // ATTREZZATURA
@@ -3355,6 +3441,8 @@ export function App() {
             handleToggleEventBell={handleToggleEventBell}
             handleSaveDayEvent={handleSaveDayEvent}
             handleDeleteDayEvent={handleDeleteDayEvent}
+            handleSyncPastConcertsToCalendar={handleSyncPastConcertsToCalendar}
+            isImportingPastConcerts={isImportingPastConcerts}
           />
         )}
 
@@ -3589,7 +3677,7 @@ export function App() {
                 )}
                 <button
                   type="button"
-                  disabled={notifications.length === 0 || isClearingNotifs}
+                  disabled={visibleNotifications.length === 0 || isClearingNotifs}
                   onClick={handleClearAllNotifications}
                   className="px-2.5 py-1.5 rounded-lg bg-[#3A1D24] hover:bg-[#C94A4A] text-[#F0A3A3] hover:text-white border border-[#C94A4A]/50 text-xs font-black flex items-center gap-1 transition disabled:opacity-35 disabled:pointer-events-none"
                 >
@@ -4884,7 +4972,7 @@ export function App() {
                   Annulla
                 </button>
                 <button type="submit" className="px-5 py-2 rounded-xl bg-[#4E7D96] text-white text-xs font-black">
-                  {editingFinance.id ? 'Salva Modifiche' : 'Registra'}
+                  {editingFinance.id ? 'Aggiorna' : 'Registra'}
                 </button>
               </div>
             </form>
