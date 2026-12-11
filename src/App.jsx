@@ -39,6 +39,19 @@ const NOTIF_CATEGORIES = [
   { key: 'gear', label: 'Attrezzatura', desc: 'Avvisa per nuovi strumenti o materiale da noleggiare/comprare' }
 ];
 
+const RIGHT_FIELD_OPTIONS = [
+  { key: 'duration', label: 'Durata' },
+  { key: 'bpm', label: 'BPM' },
+  { key: 'key', label: 'Tonalità' },
+  { key: 'chords', label: 'Accordi' },
+  { key: 'bass2', label: 'Basso 2' },
+  { key: 'acoustic', label: 'Acustica Frise' },
+  { key: 'totta', label: 'Voce Totta' },
+  { key: 'fxMarco', label: 'FX Marco' },
+  { key: 'fxTotta', label: 'FX Totta' },
+  { key: 'fxPippo', label: 'FX Pippo' }
+];
+
 const GEAR_CATEGORIES = [
   'Microfoni',
   'Chitarre & Bassi',
@@ -122,6 +135,20 @@ const createEmptyFinanceForm = () => ({
   notes: ''
 });
 
+const createEmptyConcertForm = (defaultSetlistId = '') => ({
+  venue: '',
+  date: '',
+  city: 'Firenze',
+  status: 'Prossimo',
+  cachet: 200,
+  soundcheckTime: '',
+  startTime: '',
+  endTime: '',
+  setlistId: defaultSetlistId || '',
+  lineup: BAND_MEMBERS.map(m => m.id),
+  notes: ''
+});
+
 export function App() {
   const [user, setUser] = useState(null);
   const [activeMember, setActiveMember] = useState(() => {
@@ -193,23 +220,34 @@ export function App() {
   const knownNotifIdsRef = useRef(new Set());
   const isFirstNotifLoadRef = useRef(true);
 
+  // REPERTORIO
   const [songViewMode, setSongViewMode] = useState('list');
   const [songSearch, setSongSearch] = useState('');
   const [songFilter, setSongFilter] = useState('ALL');
   const [editingSong, setEditingSong] = useState(null);
   const [isSongModalOpen, setIsSongModalOpen] = useState(false);
   const [quickAddSong, setQuickAddSong] = useState(null);
+  const [repertorioRightFields, setRepertorioRightFields] = useState(['duration', 'fxMarco']);
+  const [isRepertorioFieldsPickerOpen, setIsRepertorioFieldsPickerOpen] = useState(false);
 
+  // PROPOSTE
   const [propViewMode, setPropViewMode] = useState('list');
   const [isPropModalOpen, setIsPropModalOpen] = useState(false);
   const [editingProp, setEditingProp] = useState(null);
   const [selectedPropModal, setSelectedPropModal] = useState(null);
 
+  // SETLIST & PALCO
   const [selectedSetlistId, setSelectedSetlistId] = useState('set_191226');
   const [setlistViewMode, setSetlistViewMode] = useState('list');
   const [isEditingSetlistOrder, setIsEditingSetlistOrder] = useState(false);
+  const [setlistRightFields, setSetlistRightFields] = useState(['duration', 'fxMarco', 'bis']);
+  const [isSetlistFieldsPickerOpen, setIsSetlistFieldsPickerOpen] = useState(false);
+
   const [stageMode, setStageMode] = useState(false);
   const [stageMemberFilter, setStageMemberFilter] = useState('ALL');
+  const [stageRightFields, setStageRightFields] = useState(['duration', 'bpm', 'key', 'fxMarco', 'bis']);
+  const [isStageFieldsPickerOpen, setIsStageFieldsPickerOpen] = useState(false);
+
   const [isNewSetlistModalOpen, setIsNewSetlistModalOpen] = useState(false);
   const [newSetlistForm, setNewSetlistForm] = useState({ name: '', concertId: '' });
 
@@ -219,12 +257,13 @@ export function App() {
     bass2: false, acoustic: false, vocalFx: false, totta: false,
   });
 
+  // CONCERTI / LIVE
   const [concertViewMode, setConcertViewMode] = useState('grid');
   const [selectedConcertDetail, setSelectedConcertDetail] = useState(null);
   const [isConcertModalOpen, setIsConcertModalOpen] = useState(false);
   const [editingConcert, setEditingConcert] = useState(null);
 
-  // STATI ATTREZZATURA (3 viste: checklist | missing | inventory)
+  // ATTREZZATURA
   const [gearSubView, setGearSubView] = useState('checklist');
   const [gearOwnerFilter, setGearOwnerFilter] = useState('ALL');
   const [gearCategoryFilter, setGearCategoryFilter] = useState('ALL');
@@ -233,6 +272,7 @@ export function App() {
   const [isGearModalOpen, setIsGearModalOpen] = useState(false);
   const [editingGear, setEditingGear] = useState(null);
 
+  // CASSA
   const [financeYearFilter, setFinanceYearFilter] = useState('ALL');
   const [isFinanceModalOpen, setIsFinanceModalOpen] = useState(false);
   const [editingFinance, setEditingFinance] = useState(createEmptyFinanceForm());
@@ -253,13 +293,160 @@ export function App() {
     return () => navigator.serviceWorker.removeEventListener('message', onMessage);
   }, []);
 
+  const toggleFieldInList = (setter, fieldKey) => {
+    setter(prev => prev.includes(fieldKey) ? prev.filter(k => k !== fieldKey) : [...prev, fieldKey]);
+  };
+
+  const renderRightFieldBadges = (song, item, selectedFields, optionsList, compact = false) => {
+    const fxMarcoVal = item?.customFx || song?.fxMarco || song?.vocalFx || '';
+    const badges = [];
+
+    selectedFields.forEach((key) => {
+      if (key === 'bis' && item?.isEncore) {
+        badges.push(
+          <span
+            key="bis"
+            className={`rounded-md bg-[#3A1D24] border border-[#C94A4A] text-[#FF7B7B] font-black uppercase whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🔥 BIS
+          </span>
+        );
+      } else if (key === 'duration' && song?.duration) {
+        badges.push(
+          <span
+            key="duration"
+            className={`rounded-md bg-[#4E7D96]/20 border border-[#4E7D96]/40 text-[#9AD0EC] font-bold whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            ⏱️ {song.duration}
+          </span>
+        );
+      } else if (key === 'bpm' && song?.bpm) {
+        badges.push(
+          <span
+            key="bpm"
+            className={`rounded-md bg-[#182934] border border-[#4E7D96]/60 text-[#8EC0DB] font-black whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🥁 {song.bpm} BPM
+          </span>
+        );
+      } else if (key === 'key' && song?.key) {
+        badges.push(
+          <span
+            key="key"
+            className={`rounded-md bg-[#2B2415] border border-[#C8A252]/60 text-[#E6C77E] font-black whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🎸 {song.key}
+          </span>
+        );
+      } else if (key === 'chords' && song?.chords) {
+        badges.push(
+          <span
+            key="chords"
+            className={`rounded-md bg-[#19202B] border border-[#C8A252]/40 text-[#E6C77E] font-bold whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            Acc: {song.chords}
+          </span>
+        );
+      } else if (key === 'bass2' && song?.bass2) {
+        badges.push(
+          <span
+            key="bass2"
+            className={`rounded-md bg-[#33566B]/35 border border-[#7BB0CC]/50 text-[#8EC0DB] font-black whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🎸 Basso 2
+          </span>
+        );
+      } else if (key === 'acoustic' && song?.acoustic) {
+        badges.push(
+          <span
+            key="acoustic"
+            className={`rounded-md bg-[#A88234]/30 border border-[#E6C77E]/50 text-[#E6C77E] font-black whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🪕 Acustica Frise
+          </span>
+        );
+      } else if (key === 'totta' && song?.totta) {
+        badges.push(
+          <span
+            key="totta"
+            className={`rounded-md bg-[#9E3337]/40 border border-[#C94A4A] text-[#F5F2EB] font-black whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[10px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🎤 Voce Totta
+          </span>
+        );
+      } else if (key === 'fxMarco' && fxMarcoVal) {
+        badges.push(
+          <span
+            key="fxMarco"
+            className={`rounded-md bg-[#3A1D24] border border-[#C94A4A]/60 text-[#E88D8D] font-bold whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🎙️ {fxMarcoVal}
+          </span>
+        );
+      } else if (key === 'fxTotta' && song?.fxTotta) {
+        badges.push(
+          <span
+            key="fxTotta"
+            className={`rounded-md bg-[#3A1D24]/80 border border-[#9E3337]/60 text-[#F0A3A3] font-bold whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🎙️ Totta: {song.fxTotta}
+          </span>
+        );
+      } else if (key === 'fxPippo' && song?.fxPippo) {
+        badges.push(
+          <span
+            key="fxPippo"
+            className={`rounded-md bg-[#182934] border border-[#6594AD]/60 text-[#9AD0EC] font-bold whitespace-nowrap ${
+              compact ? 'px-2 py-0.5 text-[11px]' : 'px-2.5 py-1 text-xs'
+            }`}
+          >
+            🎙️ Pippo: {song.fxPippo}
+          </span>
+        );
+      }
+    });
+
+    if (badges.length === 0) return null;
+    const labelsMap = Object.fromEntries(optionsList.map(o => [o.key, o.label]));
+    void labelsMap;
+
+    return (
+      <div className="flex items-center justify-end gap-1.5 flex-wrap shrink-0">
+        {badges}
+      </div>
+    );
+  };
+
+  // CENTRO NOTIFICHE: le regole salvate da Marco si applicano a tutti i membri
+  const isNotificationCategoryEnabled = (type) => {
+    if (notifSettings.masterEnabled === false) return false;
+    if (!type) return true;
+    return notifSettings[type] !== false;
+  };
+
   const broadcastNotification = async ({ type, title, message, targetTab = 'home' }) => {
     if (!user) return;
-    const isCategoryAllowed =
-      notifSettings.masterEnabled !== false &&
-      (type ? notifSettings[type] !== false : true);
-
-    if (!isCategoryAllowed) return;
+    if (!isNotificationCategoryEnabled(type)) return;
 
     try {
       await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}notifications`), {
@@ -287,16 +474,20 @@ export function App() {
   };
 
   const handleUpdateNotifSetting = async (key, nextValue) => {
+    if (activeMember !== 'Marco') {
+      showToast('Solo l’account Marco può modificare le regole notifiche della band', 'info');
+      return;
+    }
     const updated = { ...notifSettings, [key]: nextValue };
     setNotifSettings(updated);
     if (!user) return;
     try {
       await setDoc(
         doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}settings`, 'notifications'),
-        { ...updated, updatedBy: activeMember, updatedAt: new Date().toISOString() },
+        { ...updated, updatedBy: 'Marco', updatedAt: new Date().toISOString() },
         { merge: true }
       );
-      showToast('Preferenze notifiche aggiornate');
+      showToast('Regole notifiche salvate per tutti i membri');
     } catch (err) {
       console.error('Save notification settings error:', err);
       showToast('Errore salvataggio preferenze notifiche', 'error');
@@ -363,7 +554,6 @@ export function App() {
         throw new Error('Nessun elemento valido trovato nel backup');
       }
 
-      // Firestore writeBatch supporta fino a 500 operazioni per blocco
       for (let i = 0; i < entries.length; i += 400) {
         const chunk = entries.slice(i, i + 400);
         const batch = writeBatch(db);
@@ -487,8 +677,10 @@ export function App() {
           list.forEach(n => {
             if (!knownNotifIdsRef.current.has(n.id)) {
               knownNotifIdsRef.current.add(n.id);
-              showToast(`🔔 ${n.title}: ${n.message}`, 'info');
-              triggerDeviceNotification(`Time Twisters — ${n.title}`, n.message);
+              if (isNotificationCategoryEnabled(n.type)) {
+                showToast(`🔔 ${n.title}: ${n.message}`, 'info');
+                triggerDeviceNotification(`Time Twisters — ${n.title}`, n.message);
+              }
             }
           });
         }
@@ -501,11 +693,16 @@ export function App() {
       unsubSongs(); unsubProposals(); unsubConcerts(); unsubSetlists();
       unsubCalendar(); unsubFinances(); unsubGear(); unsubNotifications();
     };
-  }, [user]);
+  }, [user, notifSettings]);
+
+  const visibleNotifications = useMemo(
+    () => notifications.filter(n => isNotificationCategoryEnabled(n.type)),
+    [notifications, notifSettings]
+  );
 
   const unreadNotifsCount = useMemo(
-    () => notifications.filter(n => !(n.readBy || []).includes(activeMember)).length,
-    [notifications, activeMember]
+    () => visibleNotifications.filter(n => !(n.readBy || []).includes(activeMember)).length,
+    [visibleNotifications, activeMember]
   );
 
   const markNotificationAsRead = async (notif) => {
@@ -519,7 +716,7 @@ export function App() {
 
   const markAllNotificationsRead = async () => {
     if (!user) return;
-    const unread = notifications.filter(n => !(n.readBy || []).includes(activeMember));
+    const unread = visibleNotifications.filter(n => !(n.readBy || []).includes(activeMember));
     if (unread.length === 0) return;
     const batch = writeBatch(db);
     unread.forEach(n => {
@@ -607,9 +804,13 @@ export function App() {
   };
 
   const handleDeleteSong = async (song) => {
-    if (!user) return;
+    if (!user || !song?.id) return;
     await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}songs`, song.id));
-    showToast(`"${song.title}" rimosso dal repertorio`, 'info');
+    if (editingSong?.id === song.id) {
+      setIsSongModalOpen(false);
+      setEditingSong(null);
+    }
+    showToast(`"${song.title}" eliminato definitivamente dal repertorio`, 'info');
   };
 
   const handleAddSongToSetlist = async (song, targetSetlistId) => {
@@ -713,7 +914,7 @@ export function App() {
     showToast(`Proposta "${prop.title}" eliminata`, 'info');
   };
 
-  // SETLIST
+  // SETLIST & PALCO
   const activeSetlist = useMemo(
     () => setlists.find(s => s.id === selectedSetlistId) || setlists.find(s => s.id === 'set_191226') || setlists[0] || null,
     [setlists, selectedSetlistId]
@@ -789,24 +990,18 @@ export function App() {
     showToast('Nuova scaletta creata!');
   };
 
-  // CONCERTI
-  const openNewConcertModal = () => {
+  // CONCERTI / LIVE (condiviso con Calendario)
+  const openNewConcertModal = (presetDate = '') => {
+    const base = createEmptyConcertForm(setlists[0]?.id || '');
     setEditingConcert({
-      venue: '',
-      date: '',
-      city: 'Firenze',
-      status: 'Prossimo',
-      cachet: 200,
-      soundcheckTime: '',
-      startTime: '',
-      endTime: '',
-      lineup: BAND_MEMBERS.map(m => m.id),
-      notes: ''
+      ...base,
+      date: presetDate || ''
     });
     setIsConcertModalOpen(true);
   };
 
   const openEditConcertModal = (concert) => {
+    const linked = setlists.find(s => s.concertId === concert.id);
     setEditingConcert({
       ...concert,
       venue: concert.venue || '',
@@ -817,6 +1012,7 @@ export function App() {
       soundcheckTime: concert.soundcheckTime || '',
       startTime: concert.startTime || '',
       endTime: concert.endTime || '',
+      setlistId: concert.setlistId || linked?.id || '',
       lineup: Array.isArray(concert.lineup) ? concert.lineup : BAND_MEMBERS.map(m => m.id),
       notes: concert.notes || ''
     });
@@ -824,21 +1020,25 @@ export function App() {
   };
 
   const handleSaveConcert = async (e) => {
-    e.preventDefault();
+    if (e?.preventDefault) e.preventDefault();
     if (!user || !editingConcert?.venue?.trim() || !editingConcert?.date) return;
 
+    const selectedSetlistIdForConcert = editingConcert.setlistId || '';
     const payload = {
       venue: editingConcert.venue.trim(),
       date: editingConcert.date,
-      city: editingConcert.city.trim(),
+      city: (editingConcert.city || '').trim(),
       status: editingConcert.status || 'Prossimo',
       cachet: Number(editingConcert.cachet) || 0,
       soundcheckTime: editingConcert.soundcheckTime || '',
       startTime: editingConcert.startTime || '',
       endTime: editingConcert.endTime || '',
+      setlistId: selectedSetlistIdForConcert,
       lineup: Array.isArray(editingConcert.lineup) ? editingConcert.lineup : BAND_MEMBERS.map(m => m.id),
       notes: editingConcert.notes || ''
     };
+
+    let concertId = editingConcert.id;
 
     if (editingConcert.id) {
       const oldConcert = concerts.find(c => c.id === editingConcert.id);
@@ -853,47 +1053,87 @@ export function App() {
           (oldConcert && ev.date === oldConcert.date && (ev.venue === oldConcert.venue || ev.title === `Concerto ${oldConcert.venue}`))
         )
       );
+
+      const calPayload = {
+        concertId: editingConcert.id,
+        date: payload.date,
+        type: 'C',
+        title: `Concerto ${payload.venue}`,
+        venue: payload.venue,
+        city: payload.city,
+        status: payload.status,
+        soundcheckTime: payload.soundcheckTime,
+        startTime: payload.startTime,
+        endTime: payload.endTime,
+        setlistId: selectedSetlistIdForConcert,
+        notes: payload.notes
+      };
+
       if (linkedCal) {
         await updateDoc(
           doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`, linkedCal.id),
-          {
-            date: payload.date,
-            title: `Concerto ${payload.venue}`,
-            venue: payload.venue,
-            notes: payload.notes
-          }
+          calPayload
         );
+      } else {
+        await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`), {
+          ...calPayload,
+          unavailable: BAND_MEMBERS.map(m => m.id).filter(id => !payload.lineup.includes(id)),
+          notifyEnabled: true
+        });
       }
 
       if (selectedConcertDetail?.id === editingConcert.id) {
         setSelectedConcertDetail({ id: editingConcert.id, ...payload });
       }
-      showToast(`Concerto "${payload.venue}" aggiornato!`);
+      showToast(`Concerto "${payload.venue}" aggiornato su Live e Calendario!`);
     } else {
       const createdRef = await addDoc(
         collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}concerts`),
         payload
       );
+      concertId = createdRef.id;
+
       await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`), {
         concertId: createdRef.id,
         date: payload.date,
         type: 'C',
         title: `Concerto ${payload.venue}`,
         venue: payload.venue,
+        city: payload.city,
+        status: payload.status,
         soundcheckTime: payload.soundcheckTime,
         startTime: payload.startTime,
         endTime: payload.endTime,
+        setlistId: selectedSetlistIdForConcert,
         unavailable: BAND_MEMBERS.map(m => m.id).filter(id => !payload.lineup.includes(id)),
         notes: payload.notes,
         notifyEnabled: true
       });
+
+      const timeInfo = [
+        payload.soundcheckTime ? `SC ${payload.soundcheckTime}` : '',
+        payload.startTime ? `Inizio ${payload.startTime}` : '',
+        payload.endTime ? `Fine ${payload.endTime}` : ''
+      ].filter(Boolean).join(' • ');
+
       await broadcastNotification({
         type: 'concert',
         title: `Nuovo Concerto: ${payload.venue}`,
-        message: `Data: ${new Date(`${payload.date}T12:00:00`).toLocaleDateString('it-IT')}${payload.city ? ` (${payload.city})` : ''} — Inserito da ${activeMember}.`,
+        message: `${new Date(`${payload.date}T12:00:00`).toLocaleDateString('it-IT')}${payload.city ? ` (${payload.city})` : ''}${timeInfo ? ` — ${timeInfo}` : ''}.`,
         targetTab: 'concerti'
       });
-      showToast('Concerto aggiunto e sincronizzato con il Calendario!');
+      showToast('Concerto inserito e sincronizzato su Live e Calendario!');
+    }
+
+    // Sincronizza collegamento scaletta se selezionata
+    if (selectedSetlistIdForConcert && concertId) {
+      const targetSl = setlists.find(s => s.id === selectedSetlistIdForConcert);
+      if (targetSl && targetSl.concertId !== concertId) {
+        await updateDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, targetSl.id),
+          { concertId }
+        );
+      }
     }
 
     setIsConcertModalOpen(false);
@@ -920,7 +1160,7 @@ export function App() {
     showToast(`Concerto "${concert.venue}" eliminato`, 'info');
   };
 
-  // ATTREZZATURA (3 VISTE MOBILE-FIRST)
+  // ATTREZZATURA
   const gearSummary = useMemo(() => {
     const available = gearItems.filter(i => (i.availability || 'Disponibile') === 'Disponibile');
     const missing = gearItems.filter(i => i.availability === 'Da noleggiare' || i.availability === 'Da comprare');
@@ -1168,9 +1408,89 @@ export function App() {
   };
 
   const handleSaveDayEvent = async ({ selectedDayStr, existing, dayEventForm }) => {
+    if (dayEventForm.type === 'C') {
+      const concertVenue = (dayEventForm.venue || dayEventForm.title || '').trim() || 'Concerto Live';
+      const concertPayload = {
+        id: existing?.concertId || undefined,
+        venue: concertVenue,
+        date: selectedDayStr,
+        city: dayEventForm.city || 'Firenze',
+        status: dayEventForm.status || 'Prossimo',
+        cachet: 200,
+        soundcheckTime: dayEventForm.soundcheckTime || '',
+        startTime: dayEventForm.startTime || '',
+        endTime: dayEventForm.endTime || '',
+        setlistId: dayEventForm.setlistId || '',
+        lineup: BAND_MEMBERS.map(m => m.id),
+        notes: dayEventForm.notes || ''
+      };
+
+      let linkedConcertId = existing?.concertId || '';
+
+      if (linkedConcertId) {
+        const { id: _ignoreId, ...updateData } = concertPayload;
+        await updateDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}concerts`, linkedConcertId),
+          updateData
+        );
+      } else {
+        const { id: _ignoreId, ...createData } = concertPayload;
+        const createdConcertRef = await addDoc(
+          collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}concerts`),
+          createData
+        );
+        linkedConcertId = createdConcertRef.id;
+      }
+
+      if (dayEventForm.setlistId && linkedConcertId) {
+        await updateDoc(
+          doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}setlists`, dayEventForm.setlistId),
+          { concertId: linkedConcertId }
+        );
+      }
+
+      const calConcertPayload = {
+        concertId: linkedConcertId,
+        date: selectedDayStr,
+        type: 'C',
+        title: `Concerto ${concertVenue}`,
+        venue: concertVenue,
+        city: concertPayload.city,
+        status: concertPayload.status,
+        soundcheckTime: concertPayload.soundcheckTime,
+        startTime: concertPayload.startTime,
+        endTime: concertPayload.endTime,
+        setlistId: concertPayload.setlistId,
+        notes: concertPayload.notes,
+        notifyEnabled: Boolean(dayEventForm.notifyEnabled)
+      };
+
+      if (existing) {
+        await updateDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`, existing.id), calConcertPayload);
+      } else {
+        await addDoc(collection(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}calendar`), {
+          unavailable: [],
+          ...calConcertPayload
+        });
+      }
+
+      const formattedDate = new Date(`${selectedDayStr}T12:00:00`).toLocaleDateString('it-IT', {
+        day: '2-digit', month: '2-digit', year: 'numeric'
+      });
+      if (dayEventForm.notifyEnabled) {
+        await broadcastNotification({
+          type: 'concert',
+          title: `🎸 Concerto in Calendario (${formattedDate})`,
+          message: `${activeMember}: ${concertVenue}${concertPayload.city ? ` (${concertPayload.city})` : ''}${concertPayload.startTime ? ` — inizio ${concertPayload.startTime}` : ''}.`,
+          targetTab: 'concerti'
+        });
+      }
+      showToast(`Concerto "${concertVenue}" salvato su Calendario e Live!`);
+      return;
+    }
+
     const defaultTitle =
       dayEventForm.type === 'P' ? 'Prova Time Twisters'
-      : dayEventForm.type === 'C' ? 'Concerto Live'
       : 'Indisponibilità (X)';
     const finalTitle = dayEventForm.title.trim() || defaultTitle;
     const formattedDate = new Date(`${selectedDayStr}T12:00:00`).toLocaleDateString('it-IT', {
@@ -1183,8 +1503,6 @@ export function App() {
       startTime: dayEventForm.startTime || '',
       endTime: dayEventForm.endTime || '',
       rehearsalRoom: dayEventForm.type === 'P' ? (dayEventForm.rehearsalRoom || '') : '',
-      soundcheckTime: dayEventForm.type === 'C' ? (dayEventForm.soundcheckTime || '') : '',
-      venue: dayEventForm.type === 'C' ? (dayEventForm.venue || '') : '',
       notes: dayEventForm.notes || '',
       notifyEnabled: Boolean(dayEventForm.notifyEnabled)
     };
@@ -1201,8 +1519,6 @@ export function App() {
       const extraDetails =
         dayEventForm.type === 'P'
           ? [dayEventForm.startTime ? `ore ${dayEventForm.startTime}` : '', dayEventForm.rehearsalRoom ? `c/o ${dayEventForm.rehearsalRoom}` : ''].filter(Boolean).join(' ')
-          : dayEventForm.type === 'C'
-          ? [dayEventForm.venue ? `@ ${dayEventForm.venue}` : '', dayEventForm.soundcheckTime ? `(SC ${dayEventForm.soundcheckTime})` : '', dayEventForm.startTime ? `inizio ${dayEventForm.startTime}` : ''].filter(Boolean).join(' ')
           : '';
       await broadcastNotification({
         type: 'calendar',
@@ -1298,7 +1614,7 @@ export function App() {
       const notifMsg = `${activeMember} ha registrato "${cleanDescription}". Nuovo saldo cassa: € ${formattedBalance}.`;
 
       await broadcastNotification({ type: 'finance', title: notifTitle, message: notifMsg, targetTab: 'cassa' });
-      if (notifSettings.masterEnabled !== false && notifSettings.finance !== false) {
+      if (isNotificationCategoryEnabled('finance')) {
         triggerDeviceNotification(`Time Twisters — ${notifTitle}`, notifMsg);
       }
       showToast('Movimento registrato!');
@@ -1314,10 +1630,11 @@ export function App() {
     showToast('Movimento eliminato', 'info');
   };
 
+  // LIVE STAGE FULLSCREEN
   if (stageMode && activeSetlist) {
     return (
       <div className="fixed inset-0 z-50 bg-[#08090C] text-[#F5F2EB] flex flex-col overflow-hidden select-none">
-        <div className="bg-[#0E1218] border-b-2 border-[#C94A4A] px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+        <div className="bg-[#0E1218] border-b-2 border-[#C94A4A] px-4 py-3 flex flex-wrap items-center justify-between gap-3 relative">
           <div className="flex items-center gap-3">
             <span className="bg-[#C94A4A] text-[#F5F2EB] font-black px-3 py-1 rounded text-sm tracking-wider uppercase animate-pulse">
               LIVE STAGE
@@ -1349,13 +1666,48 @@ export function App() {
             ))}
           </div>
 
-          <button
-            onClick={() => setStageMode(false)}
-            className="bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB] px-4 py-2 rounded-xl font-bold flex items-center gap-2 border border-[#2E3849]"
-          >
-            <Minimize2 className="w-5 h-5 text-[#C94A4A]" />
-            <span>Esci da Palco</span>
-          </button>
+          <div className="flex items-center gap-2 relative">
+            <button
+              type="button"
+              onClick={() => setIsStageFieldsPickerOpen(v => !v)}
+              className="bg-[#19202B] hover:bg-[#232C3B] text-[#E6C77E] px-3 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 border border-[#2E3849]"
+            >
+              <SlidersHorizontal className="w-4 h-4 text-[#C8A252]" />
+              <span>Campi Destra ({stageRightFields.length})</span>
+            </button>
+
+            <button
+              onClick={() => setStageMode(false)}
+              className="bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB] px-4 py-2 rounded-xl font-bold flex items-center gap-2 border border-[#2E3849]"
+            >
+              <Minimize2 className="w-5 h-5 text-[#C94A4A]" />
+              <span>Esci da Palco</span>
+            </button>
+
+            {isStageFieldsPickerOpen && (
+              <div className="absolute right-0 top-12 z-50 w-64 bg-[#13171F] border border-[#C8A252]/60 rounded-2xl p-3.5 shadow-2xl space-y-2">
+                <div className="flex items-center justify-between border-b border-[#1D2430] pb-2">
+                  <span className="text-xs font-black text-[#E6C77E]">Campi a destra del titolo</span>
+                  <button type="button" onClick={() => setIsStageFieldsPickerOpen(false)} className="text-[#9BA3B0] hover:text-white">
+                    <X className="w-4 h-4" />
+                  </button>
+                </div>
+                <div className="space-y-1 max-h-60 overflow-y-auto">
+                  {[...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS / Encore' }].map(opt => (
+                    <label key={opt.key} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#08090C] border border-[#232B38] cursor-pointer text-xs font-bold">
+                      <span>{opt.label}</span>
+                      <input
+                        type="checkbox"
+                        checked={stageRightFields.includes(opt.key)}
+                        onChange={() => toggleFieldInList(setStageRightFields, opt.key)}
+                        className="accent-[#C8A252] w-4 h-4"
+                      />
+                    </label>
+                  ))}
+                </div>
+              </div>
+            )}
+          </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 md:p-6 space-y-3">
@@ -1381,12 +1733,12 @@ export function App() {
                 <div className={`rounded-2xl p-4 md:p-5 border-2 transition ${
                   item.isEncore ? 'bg-[#2A151B]/60 border-[#C94A4A]/70' : 'bg-[#13171F] border-[#252E3D]'
                 }`}>
-                  <div className="flex flex-col md:flex-row md:items-center justify-between gap-3">
-                    <div className="flex items-start md:items-center gap-4">
+                  <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                    <div className="flex items-start md:items-center gap-4 min-w-0">
                       <span className="text-3xl md:text-4xl font-black text-[#697485] w-10 text-right shrink-0">
                         {idx + 1}.
                       </span>
-                      <div>
+                      <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-3">
                           <h2 className="text-2xl md:text-4xl font-black text-[#F5F2EB] tracking-tight leading-none">
                             {song.title}
@@ -1399,47 +1751,22 @@ export function App() {
                         </div>
                         <p className="text-base md:text-lg text-[#9BA3B0] font-semibold mt-1">
                           {song.artist}
-                          {song.duration && <span className="ml-3 text-[#8EC0DB] font-bold">⏱️ {song.duration}</span>}
                           {item.stageNote && <span className="ml-3 text-[#C8A252] font-bold">— ⚡ {item.stageNote}</span>}
                           {song.notes && <span className="ml-3 text-[#D4D8DF] font-medium">— 📝 {song.notes}</span>}
                         </p>
                       </div>
                     </div>
 
-                    <div className="flex flex-wrap items-center gap-2.5 md:justify-end pl-14 md:pl-0">
-                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Gianni') && song.bpm && (
-                        <div className="px-3.5 py-2 rounded-xl border-2 font-black bg-[#182934] border-[#4E7D96] text-[#8EC0DB] text-lg">
-                          🥁 {song.bpm} BPM
+                    <div className="flex flex-wrap items-center justify-end gap-2 pl-14 lg:pl-0">
+                      {renderRightFieldBadges(song, item, stageRightFields, [...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS' }], false)}
+                      {(stageMemberFilter === 'Francesco' || stageMemberFilter === 'Tiziano') && (song.key || song.chords) && !stageRightFields.includes('key') && (
+                        <div className="px-3 py-1.5 rounded-xl border font-black bg-[#2B2415] border-[#C8A252] text-[#E6C77E] text-sm">
+                          🎸 {song.key || '-'} {song.chords ? `(${song.chords})` : ''}
                         </div>
                       )}
-                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Francesco' || stageMemberFilter === 'Tiziano') && (song.key || song.chords) && (
-                        <div className="px-3.5 py-2 rounded-xl border-2 font-black bg-[#2B2415] border-[#C8A252] text-[#E6C77E] text-lg">
-                          🎸 Ton: {song.key || '-'} {song.chords ? `(Acc: ${song.chords})` : ''}
-                        </div>
-                      )}
-                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Tiziano') && song.acoustic && (
-                        <div className="px-4 py-2 rounded-xl bg-[#A88234] border-2 border-[#E6C77E] text-[#F5F2EB] font-black text-lg uppercase">
-                          🪕 ACUSTICA FRISE
-                        </div>
-                      )}
-                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Piranha') && song.bass2 && (
-                        <div className="px-4 py-2 rounded-xl bg-[#33566B] border-2 border-[#7BB0CC] text-[#F5F2EB] font-black text-lg uppercase">
-                          🎸 BASSO 2
-                        </div>
-                      )}
-                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Marco') && fxMarcoVal && (
-                        <div className="px-3.5 py-2 rounded-xl border-2 font-black bg-[#3A1D24] border-[#C94A4A] text-[#E88D8D] text-lg">
-                          🎙️ FX Marco: {fxMarcoVal}
-                        </div>
-                      )}
-                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Carlotta') && song.fxTotta && (
-                        <div className="px-3.5 py-2 rounded-xl border-2 font-black bg-[#3A1D24] border-[#9E3337] text-[#F0A3A3] text-lg">
-                          🎙️ FX Totta: {song.fxTotta}
-                        </div>
-                      )}
-                      {(stageMemberFilter === 'ALL' || stageMemberFilter === 'Filippo') && song.fxPippo && (
-                        <div className="px-3.5 py-2 rounded-xl border-2 font-black bg-[#182934] border-[#6594AD] text-[#9AD0EC] text-lg">
-                          🎙️ FX Pippo: {song.fxPippo}
+                      {stageMemberFilter === 'Marco' && fxMarcoVal && !stageRightFields.includes('fxMarco') && (
+                        <div className="px-3 py-1.5 rounded-xl border font-black bg-[#3A1D24] border-[#C94A4A] text-[#E88D8D] text-sm">
+                          🎙️ {fxMarcoVal}
                         </div>
                       )}
                     </div>
@@ -1497,7 +1824,9 @@ export function App() {
                 setIsNotifPanelOpen(true);
                 const res = await registerPushTokenForMember(activeMember);
                 if (res.ok) {
-                  await triggerDeviceNotification('Time Twisters Hub', 'Notifiche push attive su questo dispositivo!');
+                  if (isNotificationCategoryEnabled(null)) {
+                    await triggerDeviceNotification('Time Twisters Hub', 'Notifiche push attive su questo dispositivo!');
+                  }
                 } else if (res.reason === 'denied') {
                   showToast('Notifiche bloccate: abilitali dalle impostazioni del telefono/browser.', 'info');
                 } else if (res.reason === 'unsupported') {
@@ -1532,7 +1861,7 @@ export function App() {
             { id: 'home', label: 'Home', icon: Home },
             { id: 'repertorio', label: 'Repertorio', icon: Music, count: songs.length },
             { id: 'setlist', label: 'Setlist & Palco', icon: ListMusic, count: setlists.length },
-            { id: 'concerti', label: 'Concerti', icon: Mic2, count: concerts.length },
+            { id: 'concerti', label: 'Live', icon: Mic2, count: concerts.length },
             { id: 'attrezzatura', label: 'Attrezzatura', icon: Speaker, count: gearSummary.livePieces },
             { id: 'calendario', label: 'Calendario', icon: CalendarIcon },
             { id: 'cassa', label: 'Cassa Comune', icon: Wallet, badge: `€${financeStats.overallBalance}` },
@@ -1606,7 +1935,7 @@ export function App() {
                     <div className="pt-2">
                       <button
                         onClick={() => {
-                          const linked = setlists.find(s => s.concertId === nextConcert.id);
+                          const linked = setlists.find(s => s.concertId === nextConcert.id || s.id === nextConcert.setlistId);
                           if (linked) setSelectedSetlistId(linked.id);
                           setActiveTab('setlist');
                         }}
@@ -1626,7 +1955,7 @@ export function App() {
               {[
                 { id: 'repertorio', title: 'Repertorio', icon: Music, stat: `${songs.length} brani • ${proposals.length} proposte` },
                 { id: 'setlist', title: 'Setlist & Palco', icon: ListMusic, stat: `${setlists.length} scalette` },
-                { id: 'concerti', title: 'Concerti', icon: Mic2, stat: `${concerts.length} live` },
+                { id: 'concerti', title: 'Live', icon: Mic2, stat: `${concerts.length} concerti` },
                 { id: 'attrezzatura', title: 'Attrezzatura', icon: Speaker, stat: `${gearSummary.livePieces} live • ${gearSummary.missing.length} da procurare` },
                 { id: 'calendario', title: 'Calendario', icon: CalendarIcon, stat: `${activeCalendarReminders.length} promemoria` },
                 { id: 'cassa', title: 'Cassa Comune', icon: Wallet, stat: `Saldo € ${financeStats.overallBalance.toLocaleString('it-IT', { minimumFractionDigits: 2 })}` },
@@ -1655,6 +1984,7 @@ export function App() {
           </div>
         )}
 
+        {/* REPERTORIO */}
         {activeTab === 'repertorio' && (
           <div className="space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
@@ -1662,11 +1992,51 @@ export function App() {
                 <Music className="w-5 h-5 text-[#C94A4A]" /> Repertorio ({songs.length})
               </h2>
 
-              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
+              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap relative">
                 <div className="flex items-center gap-2 flex-wrap">
+                  {songViewMode === 'list' && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setIsRepertorioFieldsPickerOpen(v => !v)}
+                        className="px-3 py-2 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#E6C77E] flex items-center gap-1.5 transition"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#C8A252]" />
+                        <span>Campi Destra ({repertorioRightFields.length})</span>
+                      </button>
+
+                      {isRepertorioFieldsPickerOpen && (
+                        <div className="absolute right-0 top-11 z-40 w-60 bg-[#13171F] border border-[#C8A252]/60 rounded-2xl p-3 shadow-2xl space-y-1.5">
+                          <div className="flex items-center justify-between border-b border-[#1D2430] pb-1.5">
+                            <span className="text-xs font-black text-[#E6C77E]">Campi a destra del titolo</span>
+                            <button type="button" onClick={() => setIsRepertorioFieldsPickerOpen(false)} className="text-[#9BA3B0] hover:text-white">
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div className="space-y-1 max-h-56 overflow-y-auto">
+                            {RIGHT_FIELD_OPTIONS.map(opt => (
+                              <label key={opt.key} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#08090C] border border-[#232B38] cursor-pointer text-xs font-bold">
+                                <span>{opt.label}</span>
+                                <input
+                                  type="checkbox"
+                                  checked={repertorioRightFields.includes(opt.key)}
+                                  onChange={() => toggleFieldInList(setRepertorioRightFields, opt.key)}
+                                  className="accent-[#C8A252] w-4 h-4"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => setSongViewMode(m => m === 'list' ? 'grid' : 'list')}
+                    onClick={() => {
+                      setIsRepertorioFieldsPickerOpen(false);
+                      setSongViewMode(m => m === 'list' ? 'grid' : 'list');
+                    }}
                     className="px-3 py-2 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
                   >
                     {songViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
@@ -1749,17 +2119,11 @@ export function App() {
                       <span className="text-xs font-bold text-[#697485] w-6 text-right shrink-0">{idx + 1}.</span>
                       <TypeBadge type={song.type} />
                       <span className="font-black text-sm text-[#F5F2EB] truncate">{song.title}</span>
-                      {song.artist && (
-                        <span className="text-xs text-[#9BA3B0] truncate">— {song.artist}</span>
-                      )}
                     </div>
-                    <div className="flex items-center gap-2.5 shrink-0">
-                      {song.duration && (
-                        <span className="text-xs font-bold text-[#8EC0DB] bg-[#4E7D96]/15 px-2 py-0.5 rounded-md">
-                          {song.duration}
-                        </span>
-                      )}
-                      <Edit3 className="w-4 h-4 text-[#9BA3B0]" />
+
+                    <div className="flex items-center justify-end gap-2.5 shrink-0">
+                      {renderRightFieldBadges(song, null, repertorioRightFields, RIGHT_FIELD_OPTIONS, true)}
+                      <Edit3 className="w-4 h-4 text-[#9BA3B0] shrink-0" />
                     </div>
                   </div>
                 ))}
@@ -1781,7 +2145,6 @@ export function App() {
                           </div>
                           <div className="flex gap-1">
                             <button onClick={() => openEditSongModal(song)} className="p-1.5 text-[#9BA3B0] hover:text-white"><Edit3 className="w-4 h-4" /></button>
-                            <button onClick={() => handleDeleteSong(song)} className="p-1.5 text-[#697485] hover:text-[#C94A4A]"><Trash2 className="w-4 h-4" /></button>
                           </div>
                         </div>
                         <div className="mt-2.5 flex flex-wrap gap-1.5 text-xs font-bold">
@@ -1831,6 +2194,7 @@ export function App() {
           </div>
         )}
 
+        {/* PROPOSTE */}
         {activeTab === 'proposte' && (
           <div className="space-y-5">
             <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
@@ -1952,9 +2316,10 @@ export function App() {
           </div>
         )}
 
+        {/* SETLIST & PALCO */}
         {activeTab === 'setlist' && (
           <div className="space-y-5">
-            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col gap-3">
+            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col gap-3 relative">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2 min-w-0">
                   <ListMusic className="w-5 h-5 text-[#C8A252] shrink-0" />
@@ -2003,9 +2368,49 @@ export function App() {
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
+                  {setlistViewMode === 'list' && (
+                    <div className="relative">
+                      <button
+                        type="button"
+                        onClick={() => setIsSetlistFieldsPickerOpen(v => !v)}
+                        className="px-3 py-2.5 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#E6C77E] flex items-center gap-1.5 transition"
+                      >
+                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#C8A252]" />
+                        <span>Campi Destra ({setlistRightFields.length})</span>
+                      </button>
+
+                      {isSetlistFieldsPickerOpen && (
+                        <div className="absolute right-0 top-12 z-40 w-60 bg-[#13171F] border border-[#C8A252]/60 rounded-2xl p-3 shadow-2xl space-y-1.5">
+                          <div className="flex items-center justify-between border-b border-[#1D2430] pb-1.5">
+                            <span className="text-xs font-black text-[#E6C77E]">Campi a destra del titolo</span>
+                            <button type="button" onClick={() => setIsSetlistFieldsPickerOpen(false)} className="text-[#9BA3B0] hover:text-white">
+                              <X className="w-4 h-4" />
+                            </button>
+                          </div>
+                          <div className="space-y-1 max-h-56 overflow-y-auto">
+                            {[...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS / Encore' }].map(opt => (
+                              <label key={opt.key} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#08090C] border border-[#232B38] cursor-pointer text-xs font-bold">
+                                <span>{opt.label}</span>
+                                <input
+                                  type="checkbox"
+                                  checked={setlistRightFields.includes(opt.key)}
+                                  onChange={() => toggleFieldInList(setSetlistRightFields, opt.key)}
+                                  className="accent-[#C8A252] w-4 h-4"
+                                />
+                              </label>
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  )}
+
                   <button
                     type="button"
-                    onClick={() => setSetlistViewMode(m => m === 'list' ? 'grid' : 'list')}
+                    onClick={() => {
+                      setIsSetlistFieldsPickerOpen(false);
+                      setSetlistViewMode(m => m === 'list' ? 'grid' : 'list');
+                    }}
                     className="px-3 py-2.5 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
                   >
                     {setlistViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
@@ -2084,68 +2489,65 @@ export function App() {
                                 [Voce vuota / brano non trovato — ID: {item.songId || 'nessuno'}]
                               </span>
                             ) : (
-                              <>
-                                <span className="font-black text-sm sm:text-base text-[#F5F2EB] truncate">
-                                  {song.title}
-                                </span>
-                                {item.isEncore && (
-                                  <span className="px-2 py-0.5 rounded-md bg-[#3A1D24] border border-[#C94A4A] text-[#FF7B7B] text-[10px] font-black uppercase shrink-0">
-                                    BIS
-                                  </span>
-                                )}
-                              </>
+                              <span className="font-black text-sm sm:text-base text-[#F5F2EB] truncate">
+                                {song.title}
+                              </span>
                             )}
                           </div>
 
-                          {(isEditingSetlistOrder || isOrphan) && (
-                            <div className="flex items-center gap-1.5 shrink-0">
-                              {isEditingSetlistOrder && !isOrphan && (
+                          <div className="flex items-center justify-end gap-2 shrink-0">
+                            {!isOrphan && renderRightFieldBadges(song, item, setlistRightFields, [...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS' }], true)}
+
+                            {(isEditingSetlistOrder || isOrphan) && (
+                              <div className="flex items-center gap-1.5 shrink-0">
+                                {isEditingSetlistOrder && !isOrphan && (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleSetlistItemEncore(idx)}
+                                    title="Segna o togli BIS / Encore"
+                                    className={`px-2 py-1 rounded-lg text-[10px] font-black border transition flex items-center gap-1 ${
+                                      item.isEncore
+                                        ? 'bg-[#C94A4A] text-white border-[#E88D8D]'
+                                        : 'bg-[#08090C] text-[#9BA3B0] border-[#232B38] hover:text-[#E88D8D] hover:border-[#C94A4A]/60'
+                                    }`}
+                                  >
+                                    <Flame className="w-3 h-3" />
+                                    <span>BIS</span>
+                                  </button>
+                                )}
+                                {isEditingSetlistOrder && (
+                                  <>
+                                    <button
+                                      type="button"
+                                      onClick={() => moveSetlistItem(idx, -1)}
+                                      disabled={idx === 0}
+                                      title="Sposta su"
+                                      className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
+                                    >
+                                      <ChevronUp className="w-4 h-4" />
+                                    </button>
+                                    <button
+                                      type="button"
+                                      onClick={() => moveSetlistItem(idx, 1)}
+                                      disabled={idx === activeSetlist.items.length - 1}
+                                      title="Sposta giù"
+                                      className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
+                                    >
+                                      <ChevronDown className="w-4 h-4" />
+                                    </button>
+                                  </>
+                                )}
                                 <button
                                   type="button"
-                                  onClick={() => toggleSetlistItemEncore(idx)}
-                                  title="Segna o togli BIS / Encore"
-                                  className={`px-2.5 py-1 rounded-lg text-[11px] font-black border transition flex items-center gap-1 ${
-                                    item.isEncore
-                                      ? 'bg-[#C94A4A] text-white border-[#E88D8D]'
-                                      : 'bg-[#08090C] text-[#9BA3B0] border-[#232B38] hover:text-[#E88D8D] hover:border-[#C94A4A]/60'
-                                  }`}
+                                  onClick={() => removeSetlistItem(idx)}
+                                  title="Rimuovi elemento"
+                                  className="p-1.5 rounded-lg bg-[#3A1D24]/60 border border-[#C94A4A]/40 text-[#F0A3A3] hover:bg-[#C94A4A] hover:text-white transition"
                                 >
-                                  <Flame className="w-3 h-3" />
-                                  <span>BIS</span>
+                                  <Trash2 className="w-4 h-4" />
                                 </button>
-                              )}
-                              {isEditingSetlistOrder && (
-                                <>
-                                  <button
-                                    type="button"
-                                    onClick={() => moveSetlistItem(idx, -1)}
-                                    disabled={idx === 0}
-                                    title="Sposta su"
-                                    className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
-                                  >
-                                    <ChevronUp className="w-4 h-4" />
-                                  </button>
-                                  <button
-                                    type="button"
-                                    onClick={() => moveSetlistItem(idx, 1)}
-                                    disabled={idx === activeSetlist.items.length - 1}
-                                    title="Sposta giù"
-                                    className="p-1.5 rounded-lg bg-[#08090C] border border-[#232B38] text-[#D4D8DF] hover:text-white disabled:opacity-25"
-                                  >
-                                    <ChevronDown className="w-4 h-4" />
-                                  </button>
-                                </>
-                              )}
-                              <button
-                                type="button"
-                                onClick={() => removeSetlistItem(idx)}
-                                title="Rimuovi elemento"
-                                className="p-1.5 rounded-lg bg-[#3A1D24]/60 border border-[#C94A4A]/40 text-[#F0A3A3] hover:bg-[#C94A4A] hover:text-white transition"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            </div>
-                          )}
+                              </div>
+                            )}
+                          </div>
                         </div>
                       );
                     })}
@@ -2286,12 +2688,13 @@ export function App() {
           </div>
         )}
 
+        {/* LIVE / CONCERTI (cestino rimosso da lista e griglia, lasciato solo nel dettaglio) */}
         {activeTab === 'concerti' && (
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-2 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
               <h2 className="text-lg sm:text-xl font-black text-[#F5F2EB] flex items-center gap-2 min-w-0 truncate">
                 <Mic2 className="w-5 h-5 text-[#4E7D96] shrink-0" />
-                <span className="truncate">Concerti ({concerts.length})</span>
+                <span className="truncate">Live ({concerts.length})</span>
               </h2>
               <div className="flex items-center gap-2 shrink-0">
                 <button
@@ -2303,7 +2706,7 @@ export function App() {
                 </button>
                 <button
                   type="button"
-                  onClick={openNewConcertModal}
+                  onClick={() => openNewConcertModal()}
                   className="px-3 sm:px-4 py-2 rounded-xl bg-[#4E7D96] hover:bg-[#5B90AC] text-white text-xs font-bold flex items-center gap-1.5 whitespace-nowrap transition"
                 >
                   <Plus className="w-4 h-4 shrink-0" />
@@ -2376,14 +2779,6 @@ export function App() {
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleDeleteConcert(concert); }}
-                          title="Elimina concerto"
-                          className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A] hover:bg-[#3A1D24]/40 transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </div>
                     </div>
                   );
@@ -2393,7 +2788,7 @@ export function App() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {concerts.map(concert => {
                   const isNext = concert.status === 'Prossimo';
-                  const linkedSetlist = setlists.find(s => s.concertId === concert.id);
+                  const linkedSetlist = setlists.find(s => s.concertId === concert.id || s.id === concert.setlistId);
                   return (
                     <div
                       key={concert.id}
@@ -2417,6 +2812,15 @@ export function App() {
                             <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {concert.city}
                           </p>
                         )}
+                        {(concert.soundcheckTime || concert.startTime || concert.endTime) && (
+                          <p className="text-[11px] text-[#8EC0DB] font-bold mt-1.5">
+                            {[
+                              concert.soundcheckTime ? `SC ${concert.soundcheckTime}` : '',
+                              concert.startTime ? `Inizio ${concert.startTime}` : '',
+                              concert.endTime ? `Fine ${concert.endTime}` : ''
+                            ].filter(Boolean).join(' • ')}
+                          </p>
+                        )}
                         {linkedSetlist && (
                           <p className="text-xs font-bold text-[#E6C77E] flex items-center gap-1.5 mt-2">
                             <ListMusic className="w-3.5 h-3.5 text-[#C8A252]" /> Scaletta: {linkedSetlist.name}
@@ -2433,14 +2837,6 @@ export function App() {
                         >
                           <Edit3 className="w-4 h-4" />
                         </button>
-                        <button
-                          type="button"
-                          onClick={(e) => { e.stopPropagation(); handleDeleteConcert(concert); }}
-                          title="Elimina concerto"
-                          className="p-1.5 rounded-lg text-[#697485] hover:text-[#C94A4A] hover:bg-[#3A1D24]/40 transition"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
                       </div>
                     </div>
                   );
@@ -2450,6 +2846,7 @@ export function App() {
           </div>
         )}
 
+        {/* ATTREZZATURA */}
         {activeTab === 'attrezzatura' && (
           <div className="space-y-4">
             <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex items-center justify-between gap-3">
@@ -2952,11 +3349,13 @@ export function App() {
           </div>
         )}
 
+        {/* CALENDARIO */}
         {activeTab === 'calendario' && (
           <CalendarioTab
             user={user}
             activeMember={activeMember}
             calendarEvents={calendarEvents}
+            setlists={setlists}
             toggleMyUnavailability={toggleMyUnavailability}
             handleToggleEventBell={handleToggleEventBell}
             handleSaveDayEvent={handleSaveDayEvent}
@@ -2964,6 +3363,7 @@ export function App() {
           />
         )}
 
+        {/* CASSA COMUNE */}
         {activeTab === 'cassa' && (
           <div className="space-y-5">
             <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -3146,7 +3546,7 @@ export function App() {
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
-              {notifications.map(notif => (
+              {visibleNotifications.map(notif => (
                 <div
                   key={notif.id}
                   onClick={() => { markNotificationAsRead(notif); if (notif.targetTab) { setActiveTab(notif.targetTab); setIsNotifPanelOpen(false); } }}
@@ -3218,8 +3618,9 @@ export function App() {
         </div>
       )}
 
+      {/* DETTAGLIO CONCERTO (con eliminazione solo qui) */}
       {selectedConcertDetail && (() => {
-        const linkedSetlist = setlists.find(s => s.concertId === selectedConcertDetail.id);
+        const linkedSetlist = setlists.find(s => s.concertId === selectedConcertDetail.id || s.id === selectedConcertDetail.setlistId);
         return (
           <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
             <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
@@ -3231,16 +3632,40 @@ export function App() {
                     })}
                   </span>
                   <h3 className="text-xl font-black text-white mt-0.5">{selectedConcertDetail.venue}</h3>
-                  {selectedConcertDetail.city && (
-                    <p className="text-xs text-[#9BA3B0] flex items-center gap-1 mt-1">
-                      <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {selectedConcertDetail.city}
-                    </p>
-                  )}
+                  <p className="text-xs text-[#9BA3B0] flex items-center gap-1.5 mt-1 flex-wrap">
+                    {selectedConcertDetail.city && (
+                      <span className="inline-flex items-center gap-1">
+                        <MapPin className="w-3.5 h-3.5 text-[#C94A4A]" /> {selectedConcertDetail.city}
+                      </span>
+                    )}
+                    {selectedConcertDetail.status && (
+                      <span className="px-2 py-0.5 rounded bg-[#19202B] text-[#E6C77E] font-bold text-[10px]">
+                        {selectedConcertDetail.status}
+                      </span>
+                    )}
+                  </p>
                 </div>
                 <button onClick={() => setSelectedConcertDetail(null)} className="text-[#9BA3B0] hover:text-white">
                   <X className="w-5 h-5" />
                 </button>
               </div>
+
+              {(selectedConcertDetail.soundcheckTime || selectedConcertDetail.startTime || selectedConcertDetail.endTime) && (
+                <div className="grid grid-cols-3 gap-2 bg-[#08090C] border border-[#232B38] p-3 rounded-xl text-center">
+                  <div>
+                    <span className="text-[10px] text-[#9BA3B0] block">Soundcheck</span>
+                    <span className="text-xs font-black text-[#8EC0DB]">{selectedConcertDetail.soundcheckTime || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#9BA3B0] block">Inizio</span>
+                    <span className="text-xs font-black text-[#E6C77E]">{selectedConcertDetail.startTime || '—'}</span>
+                  </div>
+                  <div>
+                    <span className="text-[10px] text-[#9BA3B0] block">Fine</span>
+                    <span className="text-xs font-black text-[#E88D8D]">{selectedConcertDetail.endTime || '—'}</span>
+                  </div>
+                </div>
+              )}
 
               <div className="bg-[#08090C] border border-[#232B38] p-3 rounded-xl flex items-center justify-between gap-2">
                 <div className="text-xs min-w-0">
@@ -3332,11 +3757,10 @@ export function App() {
               </button>
             </div>
 
-            {/* SEZIONE 1: CENTRO NOTIFICHE */}
             <div className="space-y-3">
               <div className="flex items-center justify-between">
                 <span className="text-xs font-black uppercase tracking-wider text-[#C8A252] flex items-center gap-1.5">
-                  <Bell className="w-3.5 h-3.5" /> Gestione Notifiche Push
+                  <Bell className="w-3.5 h-3.5" /> Gestione Notifiche (Valida per tutta la band)
                 </span>
                 <button
                   type="button"
@@ -3350,14 +3774,14 @@ export function App() {
                   }}
                   className="text-[11px] font-bold text-[#8EC0DB] hover:text-white underline underline-offset-2"
                 >
-                  Aggiorna questo dispositivo
+                  Aggiorna dispositivo
                 </button>
               </div>
 
               <label className="flex items-center justify-between p-3.5 rounded-xl bg-[#08090C] border border-[#232B38] cursor-pointer">
                 <div>
-                  <span className="text-sm font-black text-[#F5F2EB] block">Invio notifiche attivo</span>
-                  <span className="text-[11px] text-[#9BA3B0]">Abilita o sospende tutte le notifiche automatiche</span>
+                  <span className="text-sm font-black text-[#F5F2EB] block">Notifiche attive per tutti i membri</span>
+                  <span className="text-[11px] text-[#9BA3B0]">Se disattivato, nessun membro riceverà notifiche</span>
                 </div>
                 <input
                   type="checkbox"
@@ -3388,7 +3812,6 @@ export function App() {
               </div>
             </div>
 
-            {/* SEZIONE 2: BACKUP & RIPRISTINO */}
             <div className="space-y-3 pt-3 border-t border-[#1D2430]">
               <div>
                 <span className="text-xs font-black uppercase tracking-wider text-[#8EC0DB] block">
@@ -3442,6 +3865,7 @@ export function App() {
         </div>
       )}
 
+      {/* MODALE BRANO (con Elimina in modifica brano) */}
       {isSongModalOpen && editingSong && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-xl w-full p-6 space-y-4 my-auto">
@@ -3613,9 +4037,21 @@ export function App() {
                 />
               </div>
 
-              <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
-                <button type="button" onClick={() => { setIsSongModalOpen(false); setEditingSong(null); }} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
-                <button type="submit" className="px-5 py-2 rounded-xl bg-[#C94A4A] text-white text-xs font-black">Salva</button>
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-[#1D2430]">
+                {editingSong.id ? (
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteSong(editingSong)}
+                    className="px-3.5 py-2 rounded-xl bg-[#3A1D24] hover:bg-[#C94A4A] text-[#F0A3A3] hover:text-white text-xs font-black flex items-center gap-1.5 transition"
+                  >
+                    <Trash2 className="w-3.5 h-3.5" /> Elimina
+                  </button>
+                ) : <div />}
+
+                <div className="flex gap-2">
+                  <button type="button" onClick={() => { setIsSongModalOpen(false); setEditingSong(null); }} className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold">Annulla</button>
+                  <button type="submit" className="px-5 py-2 rounded-xl bg-[#C94A4A] text-white text-xs font-black">Salva</button>
+                </div>
               </div>
             </form>
           </div>
@@ -3870,9 +4306,10 @@ export function App() {
         </div>
       )}
 
+      {/* MODALE NUOVO / MODIFICA CONCERTO (con tutti i campi richiesti) */}
       {isConcertModalOpen && editingConcert && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-lg w-full p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-lg w-full p-6 space-y-4 my-auto">
             <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
               <h3 className="text-lg font-black text-white">
                 {editingConcert.id ? 'Modifica Concerto' : 'Nuovo Concerto'}
@@ -3888,7 +4325,7 @@ export function App() {
 
             <form onSubmit={handleSaveConcert} className="space-y-3.5">
               <div>
-                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Concerto *</label>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Nome concerto *</label>
                 <input
                   required
                   placeholder="Nome concerto / locale *"
@@ -3936,14 +4373,59 @@ export function App() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note</label>
-                  <input
-                    placeholder="Note opzionali..."
-                    value={editingConcert.notes}
-                    onChange={e => setEditingConcert({ ...editingConcert, notes: e.target.value })}
+                  <label className="block text-[11px] font-bold text-[#C8A252] mb-1">Scaletta collegata</label>
+                  <select
+                    value={editingConcert.setlistId || ''}
+                    onChange={e => setEditingConcert({ ...editingConcert, setlistId: e.target.value })}
                     className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  >
+                    <option value="">— Nessuna scaletta —</option>
+                    {setlists.map(sl => (
+                      <option key={sl.id} value={sl.id}>{sl.name}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#8EC0DB] mb-1">Soundcheck (hh:mm)</label>
+                  <input
+                    type="time"
+                    value={editingConcert.soundcheckTime || ''}
+                    onChange={e => setEditingConcert({ ...editingConcert, soundcheckTime: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2.5 py-2 text-sm text-white"
                   />
                 </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#E6C77E] mb-1">Inizio live (hh:mm)</label>
+                  <input
+                    type="time"
+                    value={editingConcert.startTime || ''}
+                    onChange={e => setEditingConcert({ ...editingConcert, startTime: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2.5 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#E88D8D] mb-1">Fine live (hh:mm)</label>
+                  <input
+                    type="time"
+                    value={editingConcert.endTime || ''}
+                    onChange={e => setEditingConcert({ ...editingConcert, endTime: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-2.5 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note</label>
+                <textarea
+                  rows={2}
+                  placeholder="Note opzionali..."
+                  value={editingConcert.notes}
+                  onChange={e => setEditingConcert({ ...editingConcert, notes: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white resize-none"
+                />
               </div>
 
               <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
