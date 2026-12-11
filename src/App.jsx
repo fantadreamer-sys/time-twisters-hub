@@ -228,7 +228,6 @@ export function App() {
   const [isSongModalOpen, setIsSongModalOpen] = useState(false);
   const [quickAddSong, setQuickAddSong] = useState(null);
   const [repertorioRightFields, setRepertorioRightFields] = useState(['duration', 'fxMarco']);
-  const [isRepertorioFieldsPickerOpen, setIsRepertorioFieldsPickerOpen] = useState(false);
 
   // PROPOSTE
   const [propViewMode, setPropViewMode] = useState('list');
@@ -241,7 +240,6 @@ export function App() {
   const [setlistViewMode, setSetlistViewMode] = useState('list');
   const [isEditingSetlistOrder, setIsEditingSetlistOrder] = useState(false);
   const [setlistRightFields, setSetlistRightFields] = useState(['duration', 'fxMarco', 'bis']);
-  const [isSetlistFieldsPickerOpen, setIsSetlistFieldsPickerOpen] = useState(false);
 
   const [stageMode, setStageMode] = useState(false);
   const [stageMemberFilter, setStageMemberFilter] = useState('ALL');
@@ -294,7 +292,40 @@ export function App() {
   }, []);
 
   const toggleFieldInList = (setter, fieldKey) => {
+    if (!fieldKey) return;
     setter(prev => prev.includes(fieldKey) ? prev.filter(k => k !== fieldKey) : [...prev, fieldKey]);
+  };
+
+  const renderFieldSelectControl = (selectedFields, setter, optionsList, ariaLabel) => {
+    return (
+      <select
+        aria-label={ariaLabel}
+        value=""
+        onChange={(e) => {
+          const val = e.target.value;
+          if (val === '__CLEAR__') {
+            setter([]);
+          } else if (val) {
+            toggleFieldInList(setter, val);
+          }
+          e.target.value = '';
+        }}
+        className="bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] focus:border-[#C8A252] rounded-xl px-3 py-2 text-xs font-bold text-[#E6C77E] outline-none cursor-pointer transition max-w-[190px]"
+      >
+        <option value="">Campi destra ({selectedFields.length})</option>
+        {optionsList.map(opt => {
+          const isActive = selectedFields.includes(opt.key);
+          return (
+            <option key={opt.key} value={opt.key}>
+              {isActive ? `✓ ${opt.label}` : `+ ${opt.label}`}
+            </option>
+          );
+        })}
+        {selectedFields.length > 0 && (
+          <option value="__CLEAR__">✕ Azzera campi</option>
+        )}
+      </select>
+    );
   };
 
   const renderRightFieldBadges = (song, item, selectedFields, optionsList, compact = false) => {
@@ -1125,7 +1156,6 @@ export function App() {
       showToast('Concerto inserito e sincronizzato su Live e Calendario!');
     }
 
-    // Sincronizza collegamento scaletta se selezionata
     if (selectedSetlistIdForConcert && concertId) {
       const targetSl = setlists.find(s => s.id === selectedSetlistIdForConcert);
       if (targetSl && targetSl.concertId !== concertId) {
@@ -1992,51 +2022,18 @@ export function App() {
                 <Music className="w-5 h-5 text-[#C94A4A]" /> Repertorio ({songs.length})
               </h2>
 
-              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap relative">
+              <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
-                  {songViewMode === 'list' && (
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setIsRepertorioFieldsPickerOpen(v => !v)}
-                        className="px-3 py-2 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#E6C77E] flex items-center gap-1.5 transition"
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#C8A252]" />
-                        <span>Campi Destra ({repertorioRightFields.length})</span>
-                      </button>
-
-                      {isRepertorioFieldsPickerOpen && (
-                        <div className="absolute right-0 top-11 z-40 w-60 bg-[#13171F] border border-[#C8A252]/60 rounded-2xl p-3 shadow-2xl space-y-1.5">
-                          <div className="flex items-center justify-between border-b border-[#1D2430] pb-1.5">
-                            <span className="text-xs font-black text-[#E6C77E]">Campi a destra del titolo</span>
-                            <button type="button" onClick={() => setIsRepertorioFieldsPickerOpen(false)} className="text-[#9BA3B0] hover:text-white">
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                          <div className="space-y-1 max-h-56 overflow-y-auto">
-                            {RIGHT_FIELD_OPTIONS.map(opt => (
-                              <label key={opt.key} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#08090C] border border-[#232B38] cursor-pointer text-xs font-bold">
-                                <span>{opt.label}</span>
-                                <input
-                                  type="checkbox"
-                                  checked={repertorioRightFields.includes(opt.key)}
-                                  onChange={() => toggleFieldInList(setRepertorioRightFields, opt.key)}
-                                  className="accent-[#C8A252] w-4 h-4"
-                                />
-                              </label>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                  {songViewMode === 'list' && renderFieldSelectControl(
+                    repertorioRightFields,
+                    setRepertorioRightFields,
+                    RIGHT_FIELD_OPTIONS,
+                    'Scegli campi a destra del titolo in Repertorio'
                   )}
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsRepertorioFieldsPickerOpen(false);
-                      setSongViewMode(m => m === 'list' ? 'grid' : 'list');
-                    }}
+                    onClick={() => setSongViewMode(m => m === 'list' ? 'grid' : 'list')}
                     className="px-3 py-2 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
                   >
                     {songViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
@@ -2319,7 +2316,7 @@ export function App() {
         {/* SETLIST & PALCO */}
         {activeTab === 'setlist' && (
           <div className="space-y-5">
-            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col gap-3 relative">
+            <div className="bg-[#13171F] p-4 rounded-2xl border border-[#232B38] flex flex-col gap-3">
               <div className="flex items-center justify-between gap-2">
                 <h2 className="text-xl font-black text-[#F5F2EB] flex items-center gap-2 min-w-0">
                   <ListMusic className="w-5 h-5 text-[#C8A252] shrink-0" />
@@ -2368,49 +2365,16 @@ export function App() {
                 </div>
 
                 <div className="flex items-center gap-2 flex-wrap">
-                  {setlistViewMode === 'list' && (
-                    <div className="relative">
-                      <button
-                        type="button"
-                        onClick={() => setIsSetlistFieldsPickerOpen(v => !v)}
-                        className="px-3 py-2.5 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#E6C77E] flex items-center gap-1.5 transition"
-                      >
-                        <SlidersHorizontal className="w-3.5 h-3.5 text-[#C8A252]" />
-                        <span>Campi Destra ({setlistRightFields.length})</span>
-                      </button>
-
-                      {isSetlistFieldsPickerOpen && (
-                        <div className="absolute right-0 top-12 z-40 w-60 bg-[#13171F] border border-[#C8A252]/60 rounded-2xl p-3 shadow-2xl space-y-1.5">
-                          <div className="flex items-center justify-between border-b border-[#1D2430] pb-1.5">
-                            <span className="text-xs font-black text-[#E6C77E]">Campi a destra del titolo</span>
-                            <button type="button" onClick={() => setIsSetlistFieldsPickerOpen(false)} className="text-[#9BA3B0] hover:text-white">
-                              <X className="w-4 h-4" />
-                            </button>
-                          </div>
-                          <div className="space-y-1 max-h-56 overflow-y-auto">
-                            {[...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS / Encore' }].map(opt => (
-                              <label key={opt.key} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#08090C] border border-[#232B38] cursor-pointer text-xs font-bold">
-                                <span>{opt.label}</span>
-                                <input
-                                  type="checkbox"
-                                  checked={setlistRightFields.includes(opt.key)}
-                                  onChange={() => toggleFieldInList(setSetlistRightFields, opt.key)}
-                                  className="accent-[#C8A252] w-4 h-4"
-                                />
-                              </label>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
+                  {setlistViewMode === 'list' && renderFieldSelectControl(
+                    setlistRightFields,
+                    setSetlistRightFields,
+                    [...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS / Encore' }],
+                    'Scegli campi a destra del titolo in Scaletta'
                   )}
 
                   <button
                     type="button"
-                    onClick={() => {
-                      setIsSetlistFieldsPickerOpen(false);
-                      setSetlistViewMode(m => m === 'list' ? 'grid' : 'list');
-                    }}
+                    onClick={() => setSetlistViewMode(m => m === 'list' ? 'grid' : 'list')}
                     className="px-3 py-2.5 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-bold text-[#D4D8DF] transition"
                   >
                     {setlistViewMode === 'list' ? 'Vista Griglia' : 'Vista Lista'}
@@ -2688,7 +2652,7 @@ export function App() {
           </div>
         )}
 
-        {/* LIVE / CONCERTI (cestino rimosso da lista e griglia, lasciato solo nel dettaglio) */}
+        {/* LIVE / CONCERTI */}
         {activeTab === 'concerti' && (
           <div className="space-y-5">
             <div className="flex items-center justify-between gap-2 bg-[#13171F] p-4 rounded-2xl border border-[#232B38]">
@@ -3865,7 +3829,7 @@ export function App() {
         </div>
       )}
 
-      {/* MODALE BRANO (con Elimina in modifica brano) */}
+      {/* MODALE BRANO */}
       {isSongModalOpen && editingSong && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-xl w-full p-6 space-y-4 my-auto">
@@ -4306,7 +4270,7 @@ export function App() {
         </div>
       )}
 
-      {/* MODALE NUOVO / MODIFICA CONCERTO (con tutti i campi richiesti) */}
+      {/* MODALE NUOVO / MODIFICA CONCERTO */}
       {isConcertModalOpen && editingConcert && (
         <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
           <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-lg w-full p-6 space-y-4 my-auto">
