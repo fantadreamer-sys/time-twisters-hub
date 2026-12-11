@@ -205,6 +205,7 @@ export function App() {
   const [isSettingsModalOpen, setIsSettingsModalOpen] = useState(false);
   const [notifSettings, setNotifSettings] = useState(DEFAULT_NOTIF_SETTINGS);
   const [isRestoringBackup, setIsRestoringBackup] = useState(false);
+  const [isClearingNotifs, setIsClearingNotifs] = useState(false);
   const backupFileInputRef = useRef(null);
 
   const [songs, setSongs] = useState([]);
@@ -758,6 +759,28 @@ export function App() {
     });
     await batch.commit();
     showToast('Tutte le notifiche segnate come lette');
+  };
+
+  const handleClearAllNotifications = async () => {
+    if (!user || isClearingNotifs || notifications.length === 0) return;
+    setIsClearingNotifs(true);
+    try {
+      for (let i = 0; i < notifications.length; i += 400) {
+        const chunk = notifications.slice(i, i + 400);
+        const batch = writeBatch(db);
+        chunk.forEach(n => {
+          batch.delete(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}notifications`, n.id));
+        });
+        await batch.commit();
+      }
+      knownNotifIdsRef.current.clear();
+      showToast('Elenco notifiche svuotato!', 'info');
+    } catch (err) {
+      console.error('Clear notifications error:', err);
+      showToast('Errore durante la cancellazione delle notifiche', 'error');
+    } finally {
+      setIsClearingNotifs(false);
+    }
   };
 
   // REPERTORIO
@@ -3550,28 +3573,51 @@ export function App() {
       {isNotifPanelOpen && (
         <div className="fixed inset-0 z-50 bg-black/80 flex justify-end">
           <div className="bg-[#13171F] border-l border-[#232B38] w-full max-w-md h-full flex flex-col">
-            <div className="p-4 border-b border-[#232B38] flex items-center justify-between">
-              <h3 className="font-black text-white flex items-center gap-2"><BellRing className="w-5 h-5 text-[#C8A252]" /> Notifiche</h3>
-              <div className="flex items-center gap-2">
+            <div className="p-4 border-b border-[#232B38] flex items-center justify-between gap-2">
+              <h3 className="font-black text-white flex items-center gap-2 shrink-0">
+                <BellRing className="w-5 h-5 text-[#C8A252]" /> Notifiche
+              </h3>
+              <div className="flex items-center gap-2 flex-wrap justify-end">
                 {unreadNotifsCount > 0 && (
-                  <button onClick={markAllNotificationsRead} className="text-xs font-bold text-[#C8A252] flex items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={markAllNotificationsRead}
+                    className="text-xs font-bold text-[#C8A252] hover:text-[#E6C77E] flex items-center gap-1"
+                  >
                     <Check className="w-3.5 h-3.5" /> Segna lette
                   </button>
                 )}
-                <button onClick={() => setIsNotifPanelOpen(false)}><X className="w-5 h-5" /></button>
+                <button
+                  type="button"
+                  disabled={notifications.length === 0 || isClearingNotifs}
+                  onClick={handleClearAllNotifications}
+                  className="px-2.5 py-1.5 rounded-lg bg-[#3A1D24] hover:bg-[#C94A4A] text-[#F0A3A3] hover:text-white border border-[#C94A4A]/50 text-xs font-black flex items-center gap-1 transition disabled:opacity-35 disabled:pointer-events-none"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>{isClearingNotifs ? 'Cancellazione...' : 'Cancella Notifiche'}</span>
+                </button>
+                <button type="button" onClick={() => setIsNotifPanelOpen(false)} className="text-[#9BA3B0] hover:text-white">
+                  <X className="w-5 h-5" />
+                </button>
               </div>
             </div>
             <div className="flex-1 overflow-y-auto p-4 space-y-2.5">
-              {visibleNotifications.map(notif => (
-                <div
-                  key={notif.id}
-                  onClick={() => { markNotificationAsRead(notif); if (notif.targetTab) { setActiveTab(notif.targetTab); setIsNotifPanelOpen(false); } }}
-                  className="p-3.5 rounded-2xl bg-[#19202B] border border-[#232B38] cursor-pointer"
-                >
-                  <div className="text-xs font-black text-white">{notif.title}</div>
-                  <p className="text-xs text-[#D4D8DF] mt-1">{notif.message}</p>
+              {visibleNotifications.length === 0 ? (
+                <div className="text-center py-12 text-xs text-[#9BA3B0]">
+                  Nessuna notifica presente.
                 </div>
-              ))}
+              ) : (
+                visibleNotifications.map(notif => (
+                  <div
+                    key={notif.id}
+                    onClick={() => { markNotificationAsRead(notif); if (notif.targetTab) { setActiveTab(notif.targetTab); setIsNotifPanelOpen(false); } }}
+                    className="p-3.5 rounded-2xl bg-[#19202B] border border-[#232B38] cursor-pointer"
+                  >
+                    <div className="text-xs font-black text-white">{notif.title}</div>
+                    <p className="text-xs text-[#D4D8DF] mt-1">{notif.message}</p>
+                  </div>
+                ))
+              )}
             </div>
           </div>
         </div>
