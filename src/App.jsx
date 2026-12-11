@@ -272,6 +272,7 @@ export function App() {
 
   // CASSA
   const [financeYearFilter, setFinanceYearFilter] = useState('ALL');
+  const [selectedFinanceDetail, setSelectedFinanceDetail] = useState(null);
   const [isFinanceModalOpen, setIsFinanceModalOpen] = useState(false);
   const [editingFinance, setEditingFinance] = useState(createEmptyFinanceForm());
 
@@ -1609,18 +1610,22 @@ export function App() {
     const cleanNotes = (editingFinance.notes || '').trim();
 
     if (editingFinance.id) {
+      const updatedFields = {
+        date: editingFinance.date,
+        type: editingFinance.type,
+        category: editingFinance.category || (isIncome ? 'Cachet Live' : 'Noleggio'),
+        description: cleanDescription,
+        amount: amountNum,
+        year,
+        notes: cleanNotes
+      };
       await updateDoc(
         doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}finances`, editingFinance.id),
-        {
-          date: editingFinance.date,
-          type: editingFinance.type,
-          category: editingFinance.category || (isIncome ? 'Cachet Live' : 'Noleggio'),
-          description: cleanDescription,
-          amount: amountNum,
-          year,
-          notes: cleanNotes
-        }
+        updatedFields
       );
+      if (selectedFinanceDetail?.id === editingFinance.id) {
+        setSelectedFinanceDetail({ ...selectedFinanceDetail, ...updatedFields });
+      }
       showToast(`Movimento "${cleanDescription}" aggiornato!`);
     } else {
       const nextBalance = financeStats.overallBalance + (isIncome ? amountNum : -amountNum);
@@ -1655,8 +1660,11 @@ export function App() {
   };
 
   const handleDeleteFinance = async (id) => {
-    if (!user) return;
+    if (!user || !id) return;
     await deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', `${COLL_PREFIX}finances`, id));
+    if (selectedFinanceDetail?.id === id) {
+      setSelectedFinanceDetail(null);
+    }
     showToast('Movimento eliminato', 'info');
   };
 
@@ -3366,42 +3374,86 @@ export function App() {
               </button>
             </div>
 
-            <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
-              {financeStats.filtered.map((item, idx) => (
-                <div
-                  key={item.id}
-                  onClick={() => openEditFinanceModal(item)}
-                  className="px-4 py-3 flex items-center justify-between gap-3 hover:bg-[#19202B] cursor-pointer transition"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <span className="text-xs text-[#697485] w-6 shrink-0">{idx + 1}.</span>
-                    <span className="text-xs text-[#9BA3B0] shrink-0">{new Date(`${item.date}T12:00:00`).toLocaleDateString('it-IT')}</span>
-                    <span className="font-bold text-sm text-white truncate">{item.description}</span>
-                  </div>
-                  <div className="flex items-center gap-2.5 shrink-0">
-                    <span className={`font-black text-sm ${item.type === 'in' ? 'text-[#8EC0DB]' : 'text-[#E88D8D]'}`}>
-                      {item.type === 'in' ? '+' : '-'} € {Number(item.amount).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); openEditFinanceModal(item); }}
-                      title="Modifica movimento"
-                      className="p-1.5 text-[#9BA3B0] hover:text-white transition"
+            {financeStats.filtered.length === 0 ? (
+              <div className="bg-[#13171F] border border-[#232B38] rounded-2xl p-8 text-center text-sm text-[#9BA3B0]">
+                Nessun movimento registrato per questo periodo.
+              </div>
+            ) : (
+              <div className="bg-[#13171F] border border-[#232B38] rounded-2xl overflow-hidden divide-y divide-[#1D2430]">
+                {financeStats.filtered.map((item, idx) => {
+                  const isIncome = item.type === 'in';
+                  return (
+                    <div
+                      key={item.id}
+                      onClick={() => setSelectedFinanceDetail(item)}
+                      className="px-4 py-3.5 hover:bg-[#19202B] cursor-pointer transition"
                     >
-                      <Edit3 className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={(e) => { e.stopPropagation(); handleDeleteFinance(item.id); }}
-                      title="Elimina movimento"
-                      className="p-1.5 text-[#697485] hover:text-[#C94A4A] transition"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
-                  </div>
-                </div>
-              ))}
-            </div>
+                      {/* Layout Smartphone: prima riga Data + Categoria + Importo, seconda riga Descrizione completa */}
+                      <div className="sm:hidden space-y-1.5">
+                        <div className="flex items-center justify-between gap-2">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <span className="text-[11px] font-bold text-[#697485] shrink-0">
+                              {idx + 1}.
+                            </span>
+                            <span className="text-xs font-bold text-[#9BA3B0] shrink-0">
+                              {new Date(`${item.date}T12:00:00`).toLocaleDateString('it-IT')}
+                            </span>
+                            {item.category && (
+                              <span className="px-2 py-0.5 rounded-md bg-[#08090C] border border-[#232B38] text-[10px] font-bold text-[#D4D8DF] truncate">
+                                {item.category}
+                              </span>
+                            )}
+                          </div>
+
+                          <span className={`font-black text-sm whitespace-nowrap shrink-0 ${isIncome ? 'text-[#8EC0DB]' : 'text-[#E88D8D]'}`}>
+                            {isIncome ? '+' : '-'} € {Number(item.amount).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                          </span>
+                        </div>
+
+                        <div className="text-sm font-black text-[#F5F2EB] leading-snug break-words">
+                          {item.description}
+                        </div>
+
+                        {item.notes && (
+                          <div className="text-[11px] text-[#9BA3B0] line-clamp-1">
+                            {item.notes}
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Layout Tablet / Desktop */}
+                      <div className="hidden sm:flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <span className="text-xs text-[#697485] w-6 text-right shrink-0">{idx + 1}.</span>
+                          <span className="text-xs font-bold text-[#9BA3B0] shrink-0">
+                            {new Date(`${item.date}T12:00:00`).toLocaleDateString('it-IT')}
+                          </span>
+                          {item.category && (
+                            <span className="px-2 py-0.5 rounded-md bg-[#08090C] border border-[#232B38] text-[11px] font-bold text-[#D4D8DF] shrink-0">
+                              {item.category}
+                            </span>
+                          )}
+                          <span className="font-bold text-sm text-white truncate">{item.description}</span>
+                        </div>
+                        <div className="flex items-center gap-2.5 shrink-0">
+                          <span className={`font-black text-sm whitespace-nowrap ${isIncome ? 'text-[#8EC0DB]' : 'text-[#E88D8D]'}`}>
+                            {isIncome ? '+' : '-'} € {Number(item.amount).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                          </span>
+                          <button
+                            type="button"
+                            onClick={(e) => { e.stopPropagation(); openEditFinanceModal(item); }}
+                            title="Modifica movimento"
+                            className="p-1.5 text-[#9BA3B0] hover:text-white transition"
+                          >
+                            <Edit3 className="w-4 h-4" />
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         )}
       </main>
@@ -3582,7 +3634,7 @@ export function App() {
         </div>
       )}
 
-      {/* DETTAGLIO CONCERTO (con eliminazione solo qui) */}
+      {/* DETTAGLIO CONCERTO */}
       {selectedConcertDetail && (() => {
         const linkedSetlist = setlists.find(s => s.concertId === selectedConcertDetail.id || s.id === selectedConcertDetail.setlistId);
         return (
@@ -3686,6 +3738,99 @@ export function App() {
                   <button
                     type="button"
                     onClick={() => setSelectedConcertDetail(null)}
+                    className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
+                  >
+                    Chiudi
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {/* DETTAGLIO MOVIMENTO CASSA (con Modifica e Elimina solo qui) */}
+      {selectedFinanceDetail && (() => {
+        const isIncome = selectedFinanceDetail.type === 'in';
+        return (
+          <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
+            <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
+              <div className="flex justify-between items-start gap-2">
+                <div>
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-xs font-bold text-[#C8A252]">
+                      {new Date(`${selectedFinanceDetail.date}T12:00:00`).toLocaleDateString('it-IT', {
+                        weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+                      })}
+                    </span>
+                    <span
+                      className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase border ${
+                        isIncome
+                          ? 'bg-[#182934] border-[#4E7D96] text-[#8EC0DB]'
+                          : 'bg-[#3A1D24] border-[#C94A4A] text-[#E88D8D]'
+                      }`}
+                    >
+                      {isIncome ? 'Entrata' : 'Uscita'}
+                    </span>
+                  </div>
+                  <h3 className="text-xl font-black text-white mt-1.5 leading-snug">
+                    {selectedFinanceDetail.description}
+                  </h3>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedFinanceDetail(null)}
+                  className="text-[#9BA3B0] hover:text-white shrink-0"
+                >
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
+
+              <div className="grid grid-cols-2 gap-2.5 bg-[#08090C] border border-[#232B38] p-3.5 rounded-xl">
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-[#9BA3B0] block">Importo</span>
+                  <span className={`text-lg font-black mt-0.5 block ${isIncome ? 'text-[#8EC0DB]' : 'text-[#E88D8D]'}`}>
+                    {isIncome ? '+' : '-'} € {Number(selectedFinanceDetail.amount).toLocaleString('it-IT', { minimumFractionDigits: 2 })}
+                  </span>
+                </div>
+                <div>
+                  <span className="text-[10px] font-bold uppercase text-[#9BA3B0] block">Categoria</span>
+                  <span className="text-sm font-black text-[#E6C77E] mt-1 block">
+                    {selectedFinanceDetail.category || (isIncome ? 'Cachet Live' : 'Uscita')}
+                  </span>
+                </div>
+              </div>
+
+              {selectedFinanceDetail.notes && (
+                <div className="bg-[#08090C] border border-[#232B38] p-3 rounded-xl">
+                  <span className="text-[10px] font-bold uppercase text-[#9BA3B0] block mb-1">Note</span>
+                  <p className="text-xs text-[#D4D8DF] whitespace-pre-wrap">{selectedFinanceDetail.notes}</p>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between pt-3 border-t border-[#1D2430]">
+                <button
+                  type="button"
+                  onClick={() => handleDeleteFinance(selectedFinanceDetail.id)}
+                  className="px-3.5 py-2 rounded-xl bg-[#3A1D24] hover:bg-[#C94A4A] text-[#F0A3A3] hover:text-white text-xs font-bold flex items-center gap-1.5 transition"
+                >
+                  <Trash2 className="w-3.5 h-3.5" /> Elimina
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const target = selectedFinanceDetail;
+                      setSelectedFinanceDetail(null);
+                      openEditFinanceModal(target);
+                    }}
+                    className="px-4 py-2 rounded-xl bg-[#4E7D96] hover:bg-[#5E91AC] text-white text-xs font-black flex items-center gap-1.5 transition"
+                  >
+                    <Edit3 className="w-3.5 h-3.5" /> Modifica
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setSelectedFinanceDetail(null)}
                     className="px-4 py-2 rounded-xl bg-[#19202B] text-xs font-bold"
                   >
                     Chiudi
@@ -4600,8 +4745,8 @@ export function App() {
       )}
 
       {isFinanceModalOpen && editingFinance && (
-        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4">
-          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4">
+        <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-4 overflow-y-auto">
+          <div className="bg-[#13171F] border border-[#232B38] rounded-2xl max-w-md w-full p-6 space-y-4 my-auto">
             <div className="flex items-center justify-between border-b border-[#1D2430] pb-3">
               <h3 className="text-lg font-black text-white">
                 {editingFinance.id ? 'Modifica Movimento Cassa' : 'Nuovo Movimento Cassa'}
@@ -4632,30 +4777,58 @@ export function App() {
                 </button>
               </div>
               <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Data *</label>
+                  <input
+                    required
+                    type="date"
+                    value={editingFinance.date}
+                    onChange={e => setEditingFinance({ ...editingFinance, date: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Importo € *</label>
+                  <input
+                    required
+                    type="number"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={editingFinance.amount}
+                    onChange={e => setEditingFinance({ ...editingFinance, amount: e.target.value })}
+                    className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Categoria</label>
                 <input
-                  required
-                  type="date"
-                  value={editingFinance.date}
-                  onChange={e => setEditingFinance({ ...editingFinance, date: e.target.value })}
-                  className="bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
-                />
-                <input
-                  required
-                  type="number"
-                  step="0.01"
-                  placeholder="Importo €"
-                  value={editingFinance.amount}
-                  onChange={e => setEditingFinance({ ...editingFinance, amount: e.target.value })}
-                  className="bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                  placeholder="Es. Cachet Live, Sala Prove, Noleggio, Attrezzatura..."
+                  value={editingFinance.category}
+                  onChange={e => setEditingFinance({ ...editingFinance, category: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
                 />
               </div>
-              <input
-                required
-                placeholder="Descrizione *"
-                value={editingFinance.description}
-                onChange={e => setEditingFinance({ ...editingFinance, description: e.target.value })}
-                className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
-              />
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Descrizione *</label>
+                <input
+                  required
+                  placeholder="Descrizione *"
+                  value={editingFinance.description}
+                  onChange={e => setEditingFinance({ ...editingFinance, description: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-[11px] font-bold text-[#9BA3B0] mb-1">Note</label>
+                <textarea
+                  rows={2}
+                  placeholder="Note opzionali..."
+                  value={editingFinance.notes}
+                  onChange={e => setEditingFinance({ ...editingFinance, notes: e.target.value })}
+                  className="w-full bg-[#08090C] border border-[#232B38] rounded-xl px-3 py-2 text-sm text-white resize-none"
+                />
+              </div>
               <div className="flex justify-end gap-2 pt-2 border-t border-[#1D2430]">
                 <button
                   type="button"
