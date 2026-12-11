@@ -39,7 +39,7 @@ const NOTIF_CATEGORIES = [
   { key: 'gear', label: 'Attrezzatura', desc: 'Avvisa per nuovi strumenti o materiale da noleggiare/comprare' }
 ];
 
-const RIGHT_FIELD_OPTIONS = [
+const VIEW_FIELD_OPTIONS = [
   { key: 'duration', label: 'Durata' },
   { key: 'bpm', label: 'BPM' },
   { key: 'key', label: 'Tonalità' },
@@ -227,7 +227,7 @@ export function App() {
   const [editingSong, setEditingSong] = useState(null);
   const [isSongModalOpen, setIsSongModalOpen] = useState(false);
   const [quickAddSong, setQuickAddSong] = useState(null);
-  const [repertorioRightFields, setRepertorioRightFields] = useState(['duration', 'fxMarco']);
+  const [repertorioViewFields, setRepertorioViewFields] = useState([]);
 
   // PROPOSTE
   const [propViewMode, setPropViewMode] = useState('list');
@@ -239,11 +239,11 @@ export function App() {
   const [selectedSetlistId, setSelectedSetlistId] = useState('set_191226');
   const [setlistViewMode, setSetlistViewMode] = useState('list');
   const [isEditingSetlistOrder, setIsEditingSetlistOrder] = useState(false);
-  const [setlistRightFields, setSetlistRightFields] = useState(['duration', 'fxMarco', 'bis']);
+  const [setlistViewFields, setSetlistViewFields] = useState([]);
 
   const [stageMode, setStageMode] = useState(false);
   const [stageMemberFilter, setStageMemberFilter] = useState('ALL');
-  const [stageRightFields, setStageRightFields] = useState(['duration', 'bpm', 'key', 'fxMarco', 'bis']);
+  const [stageViewFields, setStageViewFields] = useState([]);
   const [isStageFieldsPickerOpen, setIsStageFieldsPickerOpen] = useState(false);
 
   const [isNewSetlistModalOpen, setIsNewSetlistModalOpen] = useState(false);
@@ -311,9 +311,9 @@ export function App() {
           }
           e.target.value = '';
         }}
-        className="bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] focus:border-[#C8A252] rounded-xl px-3 py-2 text-xs font-bold text-[#E6C77E] outline-none cursor-pointer transition max-w-[190px]"
+        className="bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] focus:border-[#C8A252] rounded-xl px-3 py-2 text-xs font-bold text-[#E6C77E] outline-none cursor-pointer transition max-w-[195px]"
       >
-        <option value="">Campi destra ({selectedFields.length})</option>
+        <option value="">Campi Vista ({selectedFields.length})</option>
         {optionsList.map(opt => {
           const isActive = selectedFields.includes(opt.key);
           return (
@@ -329,7 +329,7 @@ export function App() {
     );
   };
 
-  const renderRightFieldBadges = (song, item, selectedFields, optionsList, compact = false) => {
+  const renderViewFieldBadges = (song, item, selectedFields, optionsList, compact = false) => {
     const fxMarcoVal = item?.customFx || song?.fxMarco || song?.vocalFx || '';
     const badges = [];
 
@@ -1711,7 +1711,7 @@ export function App() {
               className="bg-[#19202B] hover:bg-[#232C3B] text-[#E6C77E] px-3 py-2 rounded-xl text-xs font-black flex items-center gap-1.5 border border-[#2E3849]"
             >
               <SlidersHorizontal className="w-4 h-4 text-[#C8A252]" />
-              <span>Campi Destra ({stageRightFields.length})</span>
+              <span>Campi Vista ({stageViewFields.length})</span>
             </button>
 
             <button
@@ -1725,19 +1725,19 @@ export function App() {
             {isStageFieldsPickerOpen && (
               <div className="absolute right-0 top-12 z-50 w-64 bg-[#13171F] border border-[#C8A252]/60 rounded-2xl p-3.5 shadow-2xl space-y-2">
                 <div className="flex items-center justify-between border-b border-[#1D2430] pb-2">
-                  <span className="text-xs font-black text-[#E6C77E]">Campi a destra del titolo</span>
+                  <span className="text-xs font-black text-[#E6C77E]">Campi Vista</span>
                   <button type="button" onClick={() => setIsStageFieldsPickerOpen(false)} className="text-[#9BA3B0] hover:text-white">
                     <X className="w-4 h-4" />
                   </button>
                 </div>
                 <div className="space-y-1 max-h-60 overflow-y-auto">
-                  {[...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS / Encore' }].map(opt => (
+                  {[...VIEW_FIELD_OPTIONS, { key: 'bis', label: 'BIS / Encore' }].map(opt => (
                     <label key={opt.key} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-[#08090C] border border-[#232B38] cursor-pointer text-xs font-bold">
                       <span>{opt.label}</span>
                       <input
                         type="checkbox"
-                        checked={stageRightFields.includes(opt.key)}
-                        onChange={() => toggleFieldInList(setStageRightFields, opt.key)}
+                        checked={stageViewFields.includes(opt.key)}
+                        onChange={() => toggleFieldInList(setStageViewFields, opt.key)}
                         className="accent-[#C8A252] w-4 h-4"
                       />
                     </label>
@@ -1796,13 +1796,13 @@ export function App() {
                     </div>
 
                     <div className="flex flex-wrap items-center justify-end gap-2 pl-14 lg:pl-0">
-                      {renderRightFieldBadges(song, item, stageRightFields, [...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS' }], false)}
-                      {(stageMemberFilter === 'Francesco' || stageMemberFilter === 'Tiziano') && (song.key || song.chords) && !stageRightFields.includes('key') && (
+                      {renderViewFieldBadges(song, item, stageViewFields, [...VIEW_FIELD_OPTIONS, { key: 'bis', label: 'BIS' }], false)}
+                      {(stageMemberFilter === 'Francesco' || stageMemberFilter === 'Tiziano') && (song.key || song.chords) && !stageViewFields.includes('key') && (
                         <div className="px-3 py-1.5 rounded-xl border font-black bg-[#2B2415] border-[#C8A252] text-[#E6C77E] text-sm">
                           🎸 {song.key || '-'} {song.chords ? `(${song.chords})` : ''}
                         </div>
                       )}
-                      {stageMemberFilter === 'Marco' && fxMarcoVal && !stageRightFields.includes('fxMarco') && (
+                      {stageMemberFilter === 'Marco' && fxMarcoVal && !stageViewFields.includes('fxMarco') && (
                         <div className="px-3 py-1.5 rounded-xl border font-black bg-[#3A1D24] border-[#C94A4A] text-[#E88D8D] text-sm">
                           🎙️ {fxMarcoVal}
                         </div>
@@ -2033,10 +2033,10 @@ export function App() {
               <div className="flex items-center justify-between sm:justify-end gap-2 flex-wrap">
                 <div className="flex items-center gap-2 flex-wrap">
                   {songViewMode === 'list' && renderFieldSelectControl(
-                    repertorioRightFields,
-                    setRepertorioRightFields,
-                    RIGHT_FIELD_OPTIONS,
-                    'Scegli campi a destra del titolo in Repertorio'
+                    repertorioViewFields,
+                    setRepertorioViewFields,
+                    VIEW_FIELD_OPTIONS,
+                    'Scegli Campi Vista in Repertorio'
                   )}
 
                   <button
@@ -2127,7 +2127,7 @@ export function App() {
                     </div>
 
                     <div className="flex items-center justify-end gap-2.5 shrink-0">
-                      {renderRightFieldBadges(song, null, repertorioRightFields, RIGHT_FIELD_OPTIONS, true)}
+                      {renderViewFieldBadges(song, null, repertorioViewFields, VIEW_FIELD_OPTIONS, true)}
                       <Edit3 className="w-4 h-4 text-[#9BA3B0] shrink-0" />
                     </div>
                   </div>
@@ -2374,10 +2374,10 @@ export function App() {
 
                 <div className="flex items-center gap-2 flex-wrap">
                   {setlistViewMode === 'list' && renderFieldSelectControl(
-                    setlistRightFields,
-                    setSetlistRightFields,
-                    [...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS / Encore' }],
-                    'Scegli campi a destra del titolo in Scaletta'
+                    setlistViewFields,
+                    setSetlistViewFields,
+                    [...VIEW_FIELD_OPTIONS, { key: 'bis', label: 'BIS / Encore' }],
+                    'Scegli Campi Vista in Scaletta'
                   )}
 
                   <button
@@ -2468,7 +2468,7 @@ export function App() {
                           </div>
 
                           <div className="flex items-center justify-end gap-2 shrink-0">
-                            {!isOrphan && renderRightFieldBadges(song, item, setlistRightFields, [...RIGHT_FIELD_OPTIONS, { key: 'bis', label: 'BIS' }], true)}
+                            {!isOrphan && renderViewFieldBadges(song, item, setlistViewFields, [...VIEW_FIELD_OPTIONS, { key: 'bis', label: 'BIS' }], true)}
 
                             {(isEditingSetlistOrder || isOrphan) && (
                               <div className="flex items-center gap-1.5 shrink-0">
