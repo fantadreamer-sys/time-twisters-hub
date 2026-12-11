@@ -8,7 +8,8 @@ import {
   Edit3,
   Plus,
   X,
-  Trash2
+  Trash2,
+  History
 } from 'lucide-react';
 import { BAND_MEMBERS } from '../../constants/band';
 
@@ -46,7 +47,9 @@ export default function CalendarioTab({
   toggleMyUnavailability,
   handleToggleEventBell,
   handleSaveDayEvent,
-  handleDeleteDayEvent
+  handleDeleteDayEvent,
+  onImportPastConcerts,
+  isImportingPastConcerts = false
 }) {
   const todayStr = useMemo(() => getTodayLocalStr(), []);
   const initialDateStr = useMemo(
@@ -58,7 +61,7 @@ export default function CalendarioTab({
   const [calYear, setCalYear] = useState(() => Number(initialDateStr.slice(0, 4)));
   const [calMonth, setCalMonth] = useState(() => Number(initialDateStr.slice(5, 7)) - 1);
   const [selectedDayStr, setSelectedDayStr] = useState(initialDateStr);
-  const hasUserPickedDayRef = useRef(false);
+  const hasUserNavigatedRef = useRef(false);
 
   const [isEditingDayEvent, setIsEditingDayEvent] = useState(false);
   const [dayEventForm, setDayEventForm] = useState({
@@ -74,12 +77,32 @@ export default function CalendarioTab({
   });
 
   useEffect(() => {
-    if (hasUserPickedDayRef.current || calendarEvents.length === 0) return;
+    if (hasUserNavigatedRef.current || calendarEvents.length === 0) return;
     const closestDate = findClosestRehearsalOrConcertDate(calendarEvents, todayStr);
     setSelectedDayStr(closestDate);
     setCalYear(Number(closestDate.slice(0, 4)));
     setCalMonth(Number(closestDate.slice(5, 7)) - 1);
   }, [calendarEvents, todayStr]);
+
+  const shiftMonth = (delta) => {
+    hasUserNavigatedRef.current = true;
+    const target = new Date(calYear, calMonth + delta, 1);
+    setCalYear(target.getFullYear());
+    setCalMonth(target.getMonth());
+  };
+
+  const shiftYear = (delta) => {
+    hasUserNavigatedRef.current = true;
+    setCalYear(y => y + delta);
+  };
+
+  const handleJumpToday = () => {
+    hasUserNavigatedRef.current = true;
+    setCalYear(Number(todayStr.slice(0, 4)));
+    setCalMonth(Number(todayStr.slice(5, 7)) - 1);
+    setSelectedDayStr(todayStr);
+    setIsEditingDayEvent(false);
+  };
 
   const selectedDayEvents = useMemo(
     () => calendarEvents.filter(ev => ev.date === selectedDayStr),
@@ -120,18 +143,47 @@ export default function CalendarioTab({
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          <div className="flex bg-[#08090C] p-1 rounded-xl border border-[#232B38]">
-            {[2026, 2027].map(y => (
-              <button
-                key={y}
-                onClick={() => setCalYear(y)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-black transition ${
-                  calYear === y ? 'bg-[#C94A4A] text-[#F5F2EB]' : 'text-[#9BA3B0]'
-                }`}
-              >
-                {y}
-              </button>
-            ))}
+          {typeof onImportPastConcerts === 'function' && (
+            <button
+              type="button"
+              disabled={!user || isImportingPastConcerts}
+              onClick={onImportPastConcerts}
+              className="px-3 py-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] border border-emerald-500/40 text-emerald-300 text-xs font-black flex items-center gap-1.5 transition disabled:opacity-40"
+            >
+              <History className="w-3.5 h-3.5" />
+              <span>{isImportingPastConcerts ? 'Importazione...' : 'Importa concerti passati'}</span>
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={handleJumpToday}
+            className="px-3 py-2 rounded-xl bg-[#08090C] hover:bg-[#19202B] border border-[#232B38] text-xs font-black text-[#E6C77E] transition"
+          >
+            Oggi
+          </button>
+
+          {/* SELETTORE ANNO DINAMICO (PRECEDENTE / SUCCESSIVO) */}
+          <div className="flex items-center bg-[#08090C] p-1 rounded-xl border border-[#232B38] gap-1">
+            <button
+              type="button"
+              onClick={() => shiftYear(-1)}
+              title="Anno precedente"
+              className="p-1.5 rounded-lg hover:bg-[#19202B] text-[#9BA3B0] hover:text-white transition"
+            >
+              <ChevronLeft className="w-4 h-4" />
+            </button>
+            <span className="px-2 py-1 text-xs font-black text-[#F5F2EB] select-none">
+              {calYear}
+            </span>
+            <button
+              type="button"
+              onClick={() => shiftYear(1)}
+              title="Anno successivo"
+              className="p-1.5 rounded-lg hover:bg-[#19202B] text-[#9BA3B0] hover:text-white transition"
+            >
+              <ChevronRight className="w-4 h-4" />
+            </button>
           </div>
         </div>
       </div>
@@ -141,11 +193,10 @@ export default function CalendarioTab({
         <div className="lg:col-span-2 bg-[#13171F] border border-[#232B38] rounded-2xl p-4">
           <div className="flex items-center justify-between mb-4">
             <button
-              onClick={() => {
-                if (calMonth === 0) { setCalMonth(11); setCalYear(y => y - 1); }
-                else setCalMonth(m => m - 1);
-              }}
-              className="p-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB]"
+              type="button"
+              onClick={() => shiftMonth(-1)}
+              title="Mese precedente"
+              className="p-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB] transition"
             >
               <ChevronLeft className="w-5 h-5" />
             </button>
@@ -153,11 +204,10 @@ export default function CalendarioTab({
               {new Date(calYear, calMonth, 1).toLocaleDateString('it-IT', { month: 'long', year: 'numeric' })}
             </h3>
             <button
-              onClick={() => {
-                if (calMonth === 11) { setCalMonth(0); setCalYear(y => y + 1); }
-                else setCalMonth(m => m + 1);
-              }}
-              className="p-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB]"
+              type="button"
+              onClick={() => shiftMonth(1)}
+              title="Mese successivo"
+              className="p-2 rounded-xl bg-[#19202B] hover:bg-[#232C3B] text-[#F5F2EB] transition"
             >
               <ChevronRight className="w-5 h-5" />
             </button>
@@ -188,9 +238,10 @@ export default function CalendarioTab({
 
                 cells.push(
                   <button
+                    type="button"
                     key={dateStr}
                     onClick={() => {
-                      hasUserPickedDayRef.current = true;
+                      hasUserNavigatedRef.current = true;
                       setSelectedDayStr(dateStr);
                       setIsEditingDayEvent(false);
                     }}
